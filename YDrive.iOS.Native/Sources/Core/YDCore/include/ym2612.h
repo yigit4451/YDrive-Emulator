@@ -42,11 +42,12 @@ typedef struct yd_ym2612_op {
     uint8_t          ssg_eg;      /* SSG-EG Mode (0..15)                      */
 
     /* Phase & Envelope Runtime State */
-    uint32_t         phase;       /* 20-bit Phase Accumulator                 */
-    uint32_t         phase_step;  /* Per-sample phase increment               */
-    yd_ym_eg_state_t eg_state;    /* Current ADSR stage                       */
-    int32_t          env_level;   /* 10-bit Attenuation (0 = max, 0x3FF = off)*/
-    bool             key_on;      /* Operator Key-On gate                     */
+    uint32_t         phase;        /* 20-bit Phase Accumulator                 */
+    uint32_t         phase_step;   /* Per-sample phase increment               */
+    yd_ym_eg_state_t eg_state;     /* Current ADSR stage                       */
+    int32_t          env_level;    /* 10-bit Attenuation (0 = max, 0x3FF = off)*/
+    bool             key_on;       /* Operator Key-On gate                     */
+    bool             ssg_inverted; /* SSG-EG current output inversion flag     */
 } yd_ym2612_op_t;
 
 /* ==========================================================================
@@ -88,6 +89,8 @@ typedef struct yd_ym2612 {
     /* LFO & Timers (Registers 0x22, 0x24..0x27) */
     bool                lfo_enabled;
     uint8_t             lfo_freq;
+    uint8_t             lfo_cnt;      /* 7-bit hardware LFO step counter (0..127) */
+    uint32_t            lfo_accum;    /* Fixed-point accumulator for LFO clock    */
     uint16_t            timer_a_reg;
     uint8_t             timer_b_reg;
     uint8_t             timer_ctrl;
@@ -106,6 +109,11 @@ typedef struct yd_ym2612 {
     uint64_t            phase_accum;  /* Fixed-point accumulator for M68K -> PCM rate */
     uint32_t            eg_accum;     /* Fixed-point accumulator for master/432 EG clock */
     uint32_t            env_tick;     /* Envelope generator counter (17,755.68 Hz) */
+
+    /* Model 1 Genesis Analog RC Low-Pass Filter State (Single-Pole IIR) */
+    int32_t             lpf_prev_l;   /* Previous filtered left sample            */
+    int32_t             lpf_prev_r;   /* Previous filtered right sample           */
+    uint16_t            lpf_alpha;    /* Q8 IIR coefficient (1..256, 168 = Model 1)*/
 
     /* Output Stereo PCM Buffer (Interleaved L, R) */
     /* 32-bit headroom: the 6-channel FM sum is NOT clamped here so it can be summed with the

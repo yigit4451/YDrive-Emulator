@@ -78,6 +78,30 @@ static const uint8_t ym_eg_inc_tab[19][8] = {
     /*18:15+x*/{ 8, 8, 8, 8, 8, 8, 8, 8 }
 };
 
+/* YM2612 Hardware LFO: FM clocks (master / 144) per LFO step (128 steps/period)
+ * Rates: 3.98 Hz, 5.56 Hz, 6.02 Hz, 6.37 Hz, 6.88 Hz, 9.63 Hz, 48.1 Hz, 72.2 Hz */
+static const uint32_t ym_lfo_samples_per_step[8] = {
+    108u, 77u, 71u, 67u, 62u, 44u, 8u, 5u
+};
+
+/* Channel AMS (Bits 5..4 of 0xB4) right-shift table for 7-bit LFO AM (0..126):
+ * AMS 0 = 0 dB (>>8), AMS 1 = 1.4 dB (>>3), AMS 2 = 5.9 dB (>>1), AMS 3 = 11.8 dB (>>0) */
+static const uint8_t ym_ams_shift_tab[4] = {
+    8u, 3u, 1u, 0u
+};
+
+/* Channel FMS (Bits 2..0 of 0xB4) Vibrato Phase-Modulation table indexed by [fms][lfo_quarter_step] */
+static const uint8_t ym_fms_pm_tab[8][8] = {
+    { 0u,  0u,  0u,  0u,  0u,  0u,  0u,  0u }, /* FMS 0:   0.0 cents */
+    { 0u,  0u,  0u,  0u,  4u,  4u,  4u,  4u }, /* FMS 1: +/-3.4 cents */
+    { 0u,  0u,  0u,  4u,  4u,  4u,  8u,  8u }, /* FMS 2: +/-6.7 cents */
+    { 0u,  0u,  4u,  4u,  8u,  8u, 12u, 12u }, /* FMS 3: +/-10.0 cents*/
+    { 0u,  0u,  4u,  8u,  8u, 12u, 16u, 16u }, /* FMS 4: +/-14.0 cents*/
+    { 0u,  0u,  8u, 12u, 16u, 16u, 20u, 24u }, /* FMS 5: +/-20.0 cents*/
+    { 0u,  0u, 16u, 24u, 32u, 32u, 40u, 48u }, /* FMS 6: +/-40.0 cents*/
+    { 0u,  0u, 32u, 48u, 64u, 64u, 80u, 96u }  /* FMS 7: +/-80.0 cents*/
+};
+
 static inline uint8_t ym_calc_key_code(uint16_t f_num, uint8_t block) {
     return (uint8_t)(((block & 7u) << 2) | ym_fn_note[(f_num >> 7) & 0x0Fu]);
 }
@@ -189,6 +213,9 @@ void yd_ym2612_reset(yd_ym2612_t *ym) {
     ym->sample_rate = sr;
     ym->dac_data    = 0x80u; /* Unsigned 8-bit center silence */
     ym->dac_enabled = false;
+    ym->lpf_prev_l  = 0;
+    ym->lpf_prev_r  = 0;
+    ym->lpf_alpha   = 168u;  /* Model 1 Genesis analog RC low-pass coefficient (Q8) */
 
     yd_ym2612_rebuild_step_lut(ym);
 
@@ -196,12 +223,13 @@ void yd_ym2612_reset(yd_ym2612_t *ym) {
         ym->channels[c].pan_l = true;
         ym->channels[c].pan_r = true;
         for (uint32_t o = 0; o < YD_YM2612_NUM_OPERATORS; o++) {
-            ym->channels[c].ops[o].phase      = 0u;
-            ym->channels[c].ops[o].phase_step = 0u;
-            ym->channels[c].ops[o].eg_state   = YD_YM_EG_OFF;
-            ym->channels[c].ops[o].env_level  = 0x3FF;
-            ym->channels[c].ops[o].tl         = 127u;
-            ym->channels[c].ops[o].key_on     = false;
+            ym->channels[c].ops[o].phase        = 0u;
+            ym->channels[c].ops[o].phase_step   = 0u;
+            ym->channels[c].ops[o].eg_state     = YD_YM_EG_OFF;
+            ym->channels[c].ops[o].env_level    = 0x3FF;
+            ym->channels[c].ops[o].tl           = 127u;
+            ym->channels[c].ops[o].key_on       = false;
+            ym->channels[c].ops[o].ssg_inverted = false;
         }
     }
 }
@@ -231,8 +259,9 @@ static void yd_ym2612_key_on(yd_ym2612_channel_t *ch, yd_ym2612_op_t *op) {
      * operator that is already sounding keeps its running phase (no tearing / collapse) and
      * only re-enters ATTACK from the current envelope level. */
     if (!op->key_on) {
-        op->key_on = true;
-        op->phase  = 0u;
+        op->key_on       = true;
+        op->phase        = 0u;
+        op->ssg_inverted = ((op->ssg_eg & 0x08u) != 0u) && ((op->ssg_eg & 0x04u) != 0u);
     }
     uint8_t kc   = ym_calc_key_code(ch->f_num, ch->block);
     uint8_t rate = ym_calc_effective_rate(op->ar, op->ks, kc);
@@ -246,7 +275,11 @@ static void yd_ym2612_key_on(yd_ym2612_channel_t *ch, yd_ym2612_op_t *op) {
 
 static void yd_ym2612_key_off(yd_ym2612_op_t *op) {
     if (op->key_on) {
-        op->key_on   = false;
+        op->key_on = false;
+        if ((op->ssg_eg & 0x08u) != 0u && op->ssg_inverted) {
+            op->env_level    = (0x200 - op->env_level) & 0x3FF;
+            op->ssg_inverted = false;
+        }
         op->eg_state = YD_YM_EG_RELEASE;
     }
 }
@@ -263,6 +296,10 @@ static void yd_ym2612_write_reg(yd_ym2612_t *ym, uint8_t bank, uint8_t reg, uint
             case 0x22: /* LFO */
                 ym->lfo_enabled = (val & 0x08u) != 0u;
                 ym->lfo_freq    = (uint8_t)(val & 0x07u);
+                if (!ym->lfo_enabled) {
+                    ym->lfo_cnt   = 0u;
+                    ym->lfo_accum = 0u;
+                }
                 break;
 
             case 0x24: /* Timer A High (bits 9..2) */
@@ -371,6 +408,9 @@ static void yd_ym2612_write_reg(yd_ym2612_t *ym, uint8_t bank, uint8_t reg, uint
                 break;
             case 0x90u: /* SSG-EG (bits 3..0) */
                 op->ssg_eg = (uint8_t)(val & 0x0Fu);
+                if ((op->ssg_eg & 0x08u) == 0u) {
+                    op->ssg_inverted = false;
+                }
                 break;
             default:
                 break;
@@ -484,10 +524,69 @@ static uint8_t ym_get_eg_increment(uint8_t rate, uint32_t env_cnt) {
     }
 }
 
+static void yd_ym2612_step_ssg_eg(uint8_t kc, yd_ym2612_op_t *op) {
+    if ((op->ssg_eg & 0x08u) == 0u || op->env_level < 0x200) {
+        return;
+    }
+
+    if (op->eg_state == YD_YM_EG_RELEASE) {
+        op->env_level    = 0x3FF;
+        op->eg_state     = YD_YM_EG_OFF;
+        op->ssg_inverted = false;
+        return;
+    }
+
+    if (op->eg_state != YD_YM_EG_DECAY && op->eg_state != YD_YM_EG_SUSTAIN) {
+        return;
+    }
+
+    bool ssg_att  = (op->ssg_eg & 0x04u) != 0u;
+    bool ssg_alt  = (op->ssg_eg & 0x02u) != 0u;
+    bool ssg_hold = (op->ssg_eg & 0x01u) != 0u;
+
+    if (ssg_alt) {
+        if (ssg_hold) {
+            op->ssg_inverted = !ssg_att;
+            op->env_level    = 0x3FF;
+            op->eg_state     = YD_YM_EG_OFF;
+        } else {
+            op->ssg_inverted = !op->ssg_inverted;
+            uint8_t ar_rate  = ym_calc_effective_rate(op->ar, op->ks, kc);
+            if (ar_rate >= 62u) {
+                op->env_level = 0;
+                op->eg_state  = YD_YM_EG_DECAY;
+            } else {
+                op->eg_state  = YD_YM_EG_ATTACK;
+            }
+        }
+    } else {
+        if (ssg_hold) {
+            if (!ssg_att) {
+                op->phase = 0u;
+            }
+            op->env_level = 0x3FF;
+            op->eg_state  = YD_YM_EG_OFF;
+        } else {
+            op->phase       = 0u;
+            uint8_t ar_rate = ym_calc_effective_rate(op->ar, op->ks, kc);
+            if (ar_rate >= 62u) {
+                op->env_level = 0;
+                op->eg_state  = YD_YM_EG_DECAY;
+            } else {
+                op->eg_state  = YD_YM_EG_ATTACK;
+            }
+        }
+    }
+}
+
 static void yd_ym2612_step_op_envelope(const yd_ym2612_channel_t *ch,
                                        yd_ym2612_op_t *op,
                                        uint32_t env_cnt) {
-    uint8_t kc = ym_calc_key_code(ch->f_num, ch->block);
+    uint8_t kc       = ym_calc_key_code(ch->f_num, ch->block);
+    int32_t ssg_mult = ((op->ssg_eg & 0x08u) != 0u) ? 4 : 1;
+
+    /* Evaluate SSG-EG 0x200 threshold before stepping envelope */
+    yd_ym2612_step_ssg_eg(kc, op);
 
     switch (op->eg_state) {
         case YD_YM_EG_OFF:
@@ -522,10 +621,14 @@ static void yd_ym2612_step_op_envelope(const yd_ym2612_channel_t *ch,
             uint8_t rate = ym_calc_effective_rate(op->d1r, op->ks, kc);
             uint8_t inc  = ym_get_eg_increment(rate, env_cnt);
             if (inc > 0u) {
-                op->env_level += (int32_t)inc;
+                op->env_level += (int32_t)inc * ssg_mult;
+                if (op->env_level >= 0x3FF) {
+                    op->env_level = 0x3FF;
+                }
                 if (op->env_level >= sl) {
                     op->eg_state = YD_YM_EG_SUSTAIN;
                 }
+                yd_ym2612_step_ssg_eg(kc, op);
             }
             break;
         }
@@ -534,10 +637,11 @@ static void yd_ym2612_step_op_envelope(const yd_ym2612_channel_t *ch,
             uint8_t rate = ym_calc_effective_rate(op->d2r, op->ks, kc);
             uint8_t inc  = ym_get_eg_increment(rate, env_cnt);
             if (inc > 0u) {
-                op->env_level += (int32_t)inc;
+                op->env_level += (int32_t)inc * ssg_mult;
                 if (op->env_level >= 0x3FF) {
                     op->env_level = 0x3FF;
                 }
+                yd_ym2612_step_ssg_eg(kc, op);
             }
             break;
         }
@@ -547,29 +651,104 @@ static void yd_ym2612_step_op_envelope(const yd_ym2612_channel_t *ch,
             uint8_t rate    = ym_calc_effective_rate(rr_5bit, op->ks, kc);
             uint8_t inc     = ym_get_eg_increment(rate, env_cnt);
             if (inc > 0u) {
-                op->env_level += (int32_t)inc;
+                op->env_level += (int32_t)inc * ssg_mult;
                 if (op->env_level >= 0x3FF) {
                     op->env_level = 0x3FF;
                     op->eg_state  = YD_YM_EG_OFF;
                 }
+                yd_ym2612_step_ssg_eg(kc, op);
             }
             break;
         }
     }
 }
 
-static inline int32_t eval_fm_operator(yd_ym2612_op_t *op, int32_t phase_mod) {
+/* Compute hardware LFO Amplitude Modulation (7-bit triangle wave 0..126) */
+static inline int32_t ym_get_lfo_am(const yd_ym2612_t *ym, const yd_ym2612_channel_t *ch) {
+    if (!ym->lfo_enabled || ch->ams == 0u) {
+        return 0;
+    }
+    uint8_t cnt    = ym->lfo_cnt & 0x7Fu;
+    uint8_t raw_am = (cnt < 64u) ? (uint8_t)((cnt ^ 0x3Fu) << 1)
+                                 : (uint8_t)((cnt & 0x3Fu) << 1);
+    return (int32_t)(raw_am >> ym_ams_shift_tab[ch->ams & 3u]);
+}
+
+/* Compute hardware LFO Frequency Modulation (FMS) phase step for an operator */
+static inline uint32_t ym_get_op_phase_step(const yd_ym2612_t *ym,
+                                            const yd_ym2612_channel_t *ch,
+                                            uint8_t ch_idx,
+                                            uint8_t op_idx,
+                                            const yd_ym2612_op_t *op) {
+    if (!ym->lfo_enabled || ch->fms == 0u) {
+        return op->phase_step;
+    }
+
+    uint16_t f_num = ch->f_num;
+    uint8_t  block = ch->block;
+    if (ch_idx == 2u && (ym->ch3_mode & 0x03u) != 0u && op_idx < 3u) {
+        static const uint8_t ch3_op_map[3] = { 1u, 2u, 0u };
+        uint8_t sp = ch3_op_map[op_idx];
+        f_num = ym->ch3_fnum[sp];
+        block = ym->ch3_block[sp];
+    }
+
+    /* 32 quarter-steps across 128 LFO counts */
+    uint8_t q_step = (uint8_t)((ym->lfo_cnt >> 2) & 0x1Fu);
+    uint8_t q_idx  = (uint8_t)(q_step & 7u);
+    if ((q_step & 8u) != 0u) {
+        q_idx = (uint8_t)(7u - q_idx);
+    }
+
+    /* Modulate F-Number using upper 7 bits (bits 10..4) and FMS table */
+    uint32_t pm_scale = ym_fms_pm_tab[ch->fms & 7u][q_idx];
+    int32_t  dfnum12  = (int32_t)((((uint32_t)(f_num >> 4) & 0x7Fu) * pm_scale) >> 6);
+    if ((q_step & 16u) != 0u) {
+        dfnum12 = -dfnum12;
+    }
+
+    int32_t fnum12 = ((int32_t)(f_num & 0x07FFu) << 1) + dfnum12;
+    if (fnum12 < 0)      fnum12 = 0;
+    if (fnum12 > 0x0FFF) fnum12 = 0x0FFF;
+
+    uint32_t base_inc  = (uint32_t)(((uint64_t)fnum12 * (uint64_t)ym->step_lut[block & 7u]) >> 21);
+    uint8_t  kc        = ym_calc_key_code(f_num, block);
+    int32_t  dt_raw    = ym_dt_tab[op->dt & 3u][kc & 0x1Fu];
+    int32_t  dt_scaled = (int32_t)(((int64_t)dt_raw * (int64_t)ym->step_lut[1]) >> 20);
+    int32_t  detuned   = ((op->dt & 4u) != 0u) ? ((int32_t)base_inc - dt_scaled)
+                                               : ((int32_t)base_inc + dt_scaled);
+    if (detuned < 0) {
+        detuned = 0;
+    }
+
+    uint32_t phase_inc = (op->mul == 0u) ? ((uint32_t)detuned >> 1)
+                                         : ((uint32_t)detuned * (uint32_t)op->mul);
+    return phase_inc & YD_YM2612_PHASE_MASK;
+}
+
+static inline int32_t eval_fm_operator(yd_ym2612_op_t *op,
+                                       uint32_t phase_step,
+                                       int32_t phase_mod,
+                                       int32_t lfo_am_att) {
     /* 20-bit phase accumulator wrap */
-    op->phase = (op->phase + op->phase_step) & YD_YM2612_PHASE_MASK;
-    if (op->eg_state == YD_YM_EG_OFF || op->env_level >= 0x3FF) {
+    op->phase = (op->phase + phase_step) & YD_YM2612_PHASE_MASK;
+    if (op->eg_state == YD_YM_EG_OFF) {
+        return 0;
+    }
+
+    int32_t env = op->env_level;
+    if ((op->ssg_eg & 0x08u) != 0u && op->ssg_inverted && op->eg_state != YD_YM_EG_RELEASE) {
+        env = (0x200 - env) & 0x3FF;
+    }
+    if (env >= 0x3FF) {
         return 0;
     }
 
     uint32_t phase_idx = ((op->phase >> 10) + (uint32_t)phase_mod) & 0x3FFu;
     int32_t  raw_sin   = ym_sin_lut[phase_idx];
-    /* Envelope (10-bit, 0.09375 dB/step) + Total Level (7-bit, 0.75 dB/step = 8 EG steps),
+    /* Envelope (10-bit) + Total Level (7-bit << 3) + LFO AM (when op->am != 0),
      * saturated at the 10-bit maximum attenuation (silence). */
-    int32_t total_att = op->env_level + ((int32_t)op->tl << 3);
+    int32_t total_att = env + ((int32_t)op->tl << 3) + ((op->am != 0u) ? lfo_am_att : 0);
     if (total_att > 0x3FF) {
         total_att = 0x3FF;
     }
@@ -582,9 +761,14 @@ static inline int32_t clamp_ch14(int32_t v) {
     return v;
 }
 
-static int32_t synth_fm_channel(yd_ym2612_channel_t *ch) {
+static int32_t synth_fm_channel(const yd_ym2612_t *ym, uint8_t ch_idx, yd_ym2612_channel_t *ch) {
     /* Load 1-sample delayed intermediate modulator latch (MEM) before slot evaluation */
-    int32_t mem = ch->mem_out;
+    int32_t  mem     = ch->mem_out;
+    int32_t  lfo_am  = ym_get_lfo_am(ym, ch);
+    uint32_t step0   = ym_get_op_phase_step(ym, ch, ch_idx, 0u, &ch->ops[0]);
+    uint32_t step1   = ym_get_op_phase_step(ym, ch, ch_idx, 1u, &ch->ops[1]);
+    uint32_t step2   = ym_get_op_phase_step(ym, ch, ch_idx, 2u, &ch->ops[2]);
+    uint32_t step3   = ym_get_op_phase_step(ym, ch, ch_idx, 3u, &ch->ops[3]);
 
     /* Operator 1 (Slot 1, +0x00) with Self-Feedback at the original hardware ratio:
      * (prev1 + prev2) >> (SIN_BITS - fb) with SIN_BITS = 10 (shift 9..3 for fb 1..7).
@@ -593,7 +777,7 @@ static int32_t synth_fm_channel(yd_ym2612_channel_t *ch) {
     if (ch->fb > 0u) {
         fb_mod = (ch->op1_out[0] + ch->op1_out[1]) >> (10u - (ch->fb & 7u));
     }
-    int32_t out1   = eval_fm_operator(&ch->ops[0], fb_mod);
+    int32_t out1   = eval_fm_operator(&ch->ops[0], step0, fb_mod, lfo_am);
     ch->op1_out[1] = ch->op1_out[0];
     ch->op1_out[0] = out1;
 
@@ -603,59 +787,59 @@ static int32_t synth_fm_channel(yd_ym2612_channel_t *ch) {
      * ops[0] = Op1 (+0x00), ops[1] = Op2 (+0x08), ops[2] = Op3 (+0x04), ops[3] = Op4 (+0x0C) */
     switch (ch->alg & 7u) {
         case 0: /* Op1 -> Op2 -> [MEM] -> Op3 -> Op4 (Carrier: Op4) */
-            out2        = eval_fm_operator(&ch->ops[1], out1 >> 1);
-            out3        = eval_fm_operator(&ch->ops[2], mem >> 1);
+            out2        = eval_fm_operator(&ch->ops[1], step1, out1 >> 1, lfo_am);
+            out3        = eval_fm_operator(&ch->ops[2], step2, mem >> 1, lfo_am);
             ch->mem_out = out2;
-            final_out   = eval_fm_operator(&ch->ops[3], out3 >> 1);
+            final_out   = eval_fm_operator(&ch->ops[3], step3, out3 >> 1, lfo_am);
             break;
 
         case 1: /* (Op1 + Op2) -> [MEM] -> Op3 -> Op4 (Carrier: Op4) */
-            out2        = eval_fm_operator(&ch->ops[1], 0);
-            out3        = eval_fm_operator(&ch->ops[2], mem >> 1);
+            out2        = eval_fm_operator(&ch->ops[1], step1, 0, lfo_am);
+            out3        = eval_fm_operator(&ch->ops[2], step2, mem >> 1, lfo_am);
             ch->mem_out = out1 + out2;
-            final_out   = eval_fm_operator(&ch->ops[3], out3 >> 1);
+            final_out   = eval_fm_operator(&ch->ops[3], step3, out3 >> 1, lfo_am);
             break;
 
         case 2: /* (Op1 + (Op2 -> [MEM] -> Op3)) -> Op4 (Carrier: Op4) */
-            out2        = eval_fm_operator(&ch->ops[1], 0);
-            out3        = eval_fm_operator(&ch->ops[2], mem >> 1);
+            out2        = eval_fm_operator(&ch->ops[1], step1, 0, lfo_am);
+            out3        = eval_fm_operator(&ch->ops[2], step2, mem >> 1, lfo_am);
             ch->mem_out = out2;
-            final_out   = eval_fm_operator(&ch->ops[3], (out1 + out3) >> 1);
+            final_out   = eval_fm_operator(&ch->ops[3], step3, (out1 + out3) >> 1, lfo_am);
             break;
 
         case 3: /* ((Op1 -> Op2 -> [MEM]) + Op3) -> Op4 (Carrier: Op4) */
-            out2        = eval_fm_operator(&ch->ops[1], out1 >> 1);
-            out3        = eval_fm_operator(&ch->ops[2], 0);
+            out2        = eval_fm_operator(&ch->ops[1], step1, out1 >> 1, lfo_am);
+            out3        = eval_fm_operator(&ch->ops[2], step2, 0, lfo_am);
             ch->mem_out = out2;
-            final_out   = eval_fm_operator(&ch->ops[3], (mem + out3) >> 1);
+            final_out   = eval_fm_operator(&ch->ops[3], step3, (mem + out3) >> 1, lfo_am);
             break;
 
         case 4: /* (Op1 -> Op2) + (Op3 -> Op4) (Carriers: Op2 + Op4) */
-            out2      = eval_fm_operator(&ch->ops[1], out1 >> 1);
-            out3      = eval_fm_operator(&ch->ops[2], 0);
-            out4      = eval_fm_operator(&ch->ops[3], out3 >> 1);
+            out2      = eval_fm_operator(&ch->ops[1], step1, out1 >> 1, lfo_am);
+            out3      = eval_fm_operator(&ch->ops[2], step2, 0, lfo_am);
+            out4      = eval_fm_operator(&ch->ops[3], step3, out3 >> 1, lfo_am);
             final_out = clamp_ch14(out2 + out4);
             break;
 
         case 5: /* Op1 -> (Op2 + [MEM]->Op3 + Op4) (Carriers: Op2 + Op3 + Op4) */
-            out2        = eval_fm_operator(&ch->ops[1], out1 >> 1);
-            out3        = eval_fm_operator(&ch->ops[2], mem >> 1);
+            out2        = eval_fm_operator(&ch->ops[1], step1, out1 >> 1, lfo_am);
+            out3        = eval_fm_operator(&ch->ops[2], step2, mem >> 1, lfo_am);
             ch->mem_out = out1;
-            out4        = eval_fm_operator(&ch->ops[3], out1 >> 1);
+            out4        = eval_fm_operator(&ch->ops[3], step3, out1 >> 1, lfo_am);
             final_out   = clamp_ch14(out2 + out3 + out4);
             break;
 
         case 6: /* (Op1 -> Op2) + Op3 + Op4 (Carriers: Op2 + Op3 + Op4) */
-            out2      = eval_fm_operator(&ch->ops[1], out1 >> 1);
-            out3      = eval_fm_operator(&ch->ops[2], 0);
-            out4      = eval_fm_operator(&ch->ops[3], 0);
+            out2      = eval_fm_operator(&ch->ops[1], step1, out1 >> 1, lfo_am);
+            out3      = eval_fm_operator(&ch->ops[2], step2, 0, lfo_am);
+            out4      = eval_fm_operator(&ch->ops[3], step3, 0, lfo_am);
             final_out = clamp_ch14(out2 + out3 + out4);
             break;
 
         case 7: /* Op1 + Op2 + Op3 + Op4 (Carriers: Op1 + Op2 + Op3 + Op4) */
-            out2      = eval_fm_operator(&ch->ops[1], 0);
-            out3      = eval_fm_operator(&ch->ops[2], 0);
-            out4      = eval_fm_operator(&ch->ops[3], 0);
+            out2      = eval_fm_operator(&ch->ops[1], step1, 0, lfo_am);
+            out3      = eval_fm_operator(&ch->ops[2], step2, 0, lfo_am);
+            out4      = eval_fm_operator(&ch->ops[3], step3, 0, lfo_am);
             final_out = clamp_ch14(out1 + out2 + out3 + out4);
             break;
     }
@@ -668,6 +852,19 @@ static int32_t synth_fm_channel(yd_ym2612_channel_t *ch) {
 static void yd_ym2612_generate_one_sample(yd_ym2612_t *ym) {
     if (ym->sample_count >= YD_YM2612_MAX_SAMPLES) {
         return;
+    }
+
+    /* Advance hardware LFO counter (7-bit, 0..127) at exact FM clock / lfo_samples_per_step */
+    if (ym->lfo_enabled) {
+        uint32_t lfo_denom = ym_lfo_samples_per_step[ym->lfo_freq & 7u] * 144u * ym->sample_rate;
+        ym->lfo_accum += ym->clock_hz;
+        while (ym->lfo_accum >= lfo_denom) {
+            ym->lfo_accum -= lfo_denom;
+            ym->lfo_cnt = (uint8_t)((ym->lfo_cnt + 1u) & 0x7Fu);
+        }
+    } else {
+        ym->lfo_cnt   = 0u;
+        ym->lfo_accum = 0u;
     }
 
     /* Advance ADSR envelopes at exact hardware rate: clock_hz / 432 (~17,755.68 Hz NTSC) */
@@ -702,7 +899,7 @@ static void yd_ym2612_generate_one_sample(yd_ym2612_t *ym) {
             continue;
         }
 
-        int32_t ch_out = synth_fm_channel(ch);
+        int32_t ch_out = synth_fm_channel(ym, (uint8_t)c, ch);
         if (ch->pan_l) {
             mix_l += ch_out;
         }

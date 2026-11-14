@@ -566,17 +566,18 @@ static void render_scroll_plane_line(const yd_md_vdp_t *vdp, uint16_t scanline,
 
 static void render_sprites_line(yd_md_vdp_t *vdp, uint16_t scanline,
                                 uint8_t *spr_color_line, uint8_t *spr_prio_line) {
-    bool     h40        = (vdp->active_width == YD_MD_VDP_WIDTH_H40);
-    uint32_t sat_base   = h40 ? (((uint32_t)(vdp->regs[5] & 0x7Eu)) << 9)
-                              : (((uint32_t)(vdp->regs[5] & 0x7Fu)) << 9);
-    uint8_t  max_total  = h40 ? 80u : 64u;
-    uint8_t  max_line   = h40 ? 20u : 16u;
+    bool     h40           = (vdp->active_width == YD_MD_VDP_WIDTH_H40);
+    uint32_t sat_base      = h40 ? (((uint32_t)(vdp->regs[5] & 0x7Eu)) << 9)
+                                 : (((uint32_t)(vdp->regs[5] & 0x7Fu)) << 9);
+    uint8_t  max_total     = h40 ? 80u : 64u;
+    uint8_t  max_line      = h40 ? 20u : 16u;
+    uint16_t max_line_dots = h40 ? 320u : 256u;
 
-    uint8_t  cur_idx    = 0u;
-    uint8_t  visited    = 0u;
-    uint8_t  on_line    = 0u;
-    bool     seen_nzero = false;
-    bool     masked     = false;
+    uint8_t  cur_idx       = 0u;
+    uint8_t  visited       = 0u;
+    uint8_t  on_line       = 0u;
+    uint16_t line_dots     = 0u;
+    bool     has_nonzero_x = false;
 
     while (visited < max_total) {
         visited++;
@@ -594,53 +595,61 @@ static void render_sprites_line(yd_md_vdp_t *vdp, uint16_t scanline,
         uint16_t width_px   = (uint16_t)(h_cells * 8u);
 
         if ((int16_t)scanline >= y_pos && (int16_t)scanline < (y_pos + (int16_t)height_px)) {
-            if (on_line >= max_line) {
+            if (on_line >= max_line || line_dots >= max_line_dots) {
                 vdp->status |= YD_MD_VDP_STATUS_SOVR;
                 break;
             }
             on_line++;
 
-            uint16_t raw_x = w3 & 0x03FFu;
-            if (raw_x == 0u && seen_nzero) {
-                masked = true;
-            } else if (raw_x != 0u) {
-                seen_nzero = true;
+            /* Raw 9-bit X coordinate (before subtracting 128-pixel screen offset) */
+            uint16_t raw_x = w3 & 0x01FFu;
+            if (raw_x == 0u) {
+                if (has_nonzero_x) {
+                    /* VDP Mode 5 Sprite Masking (X = 0): stop processing remaining sprites on this scanline */
+                    break;
+                }
+            } else {
+                has_nonzero_x = true;
             }
 
-            if (!masked) {
-                int16_t  x_pos     = (int16_t)raw_x - 128;
-                uint16_t rel_y     = (uint16_t)((int16_t)scanline - y_pos);
-                bool     vf        = (w2 & 0x1000u) != 0u;
-                bool     hf        = (w2 & 0x0800u) != 0u;
-                bool     prio      = (w2 & 0x8000u) != 0u;
-                uint8_t  pal       = (uint8_t)((w2 >> 13) & 0x03u);
-                uint16_t base_tile = w2 & 0x07FFu;
+            int16_t  x_pos     = (int16_t)raw_x - 128;
+            uint16_t rel_y     = (uint16_t)((int16_t)scanline - y_pos);
+            bool     vf        = (w2 & 0x1000u) != 0u;
+            bool     hf        = (w2 & 0x0800u) != 0u;
+            bool     prio      = (w2 & 0x8000u) != 0u;
+            uint8_t  pal       = (uint8_t)((w2 >> 13) & 0x03u);
+            uint16_t base_tile = w2 & 0x07FFu;
 
-                uint16_t eff_y     = vf ? (uint16_t)(height_px - 1u - rel_y) : rel_y;
-                uint8_t  cell_row  = (uint8_t)(eff_y >> 3);
-                uint8_t  py        = (uint8_t)(eff_y & 7u);
+            uint16_t eff_y     = vf ? (uint16_t)(height_px - 1u - rel_y) : rel_y;
+            uint8_t  cell_row  = (uint8_t)(eff_y >> 3);
+            uint8_t  py        = (uint8_t)(eff_y & 7u);
 
-                for (uint16_t dx = 0; dx < width_px; dx++) {
-                    int16_t sx = x_pos + (int16_t)dx;
-                    if (sx < 0 || sx >= (int16_t)vdp->active_width) {
-                        continue;
-                    }
-                    uint16_t eff_x    = hf ? (uint16_t)(width_px - 1u - dx) : dx;
-                    uint8_t  cell_col = (uint8_t)(eff_x >> 3);
-                    uint8_t  px       = (uint8_t)(eff_x & 7u);
+            for (uint16_t dx = 0; dx < width_px; dx++) {
+                if (line_dots >= max_line_dots) {
+                    vdp->status |= YD_MD_VDP_STATUS_SOVR;
+                    break;
+                }
+                line_dots++;
 
-                    /* Genesis sprites store tiles in column-major order */
-                    uint16_t tile_idx = (uint16_t)(base_tile + (uint16_t)cell_col * v_cells + cell_row);
-                    uint8_t  col_idx  = sample_tile_4bpp(vdp, tile_idx, px, py, false, false);
+                int16_t sx = x_pos + (int16_t)dx;
+                if (sx < 0 || sx >= (int16_t)vdp->active_width) {
+                    continue;
+                }
+                uint16_t eff_x    = hf ? (uint16_t)(width_px - 1u - dx) : dx;
+                uint8_t  cell_col = (uint8_t)(eff_x >> 3);
+                uint8_t  px       = (uint8_t)(eff_x & 7u);
 
-                    if (col_idx != 0u) {
-                        if (spr_color_line[sx] == 0u) {
-                            spr_color_line[sx] = (uint8_t)((pal * 16u) + col_idx);
-                            spr_prio_line[sx]  = prio ? 1u : 0u;
-                        } else {
-                            /* Two non-zero sprite pixels overlapped */
-                            vdp->status |= YD_MD_VDP_STATUS_SCOL;
-                        }
+                /* Genesis sprites store tiles in column-major order */
+                uint16_t tile_idx = (uint16_t)(base_tile + (uint16_t)cell_col * v_cells + cell_row);
+                uint8_t  col_idx  = sample_tile_4bpp(vdp, tile_idx, px, py, false, false);
+
+                if (col_idx != 0u) {
+                    if (spr_color_line[sx] == 0u) {
+                        spr_color_line[sx] = (uint8_t)((pal * 16u) + col_idx);
+                        spr_prio_line[sx]  = prio ? 1u : 0u;
+                    } else {
+                        /* Two non-zero sprite pixels overlapped */
+                        vdp->status |= YD_MD_VDP_STATUS_SCOL;
                     }
                 }
             }

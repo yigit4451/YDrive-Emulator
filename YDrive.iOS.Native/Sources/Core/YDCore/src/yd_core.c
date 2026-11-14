@@ -144,6 +144,8 @@ typedef struct yd_save_state_blob {
     uint8_t             ym_dac_enabled;
     uint8_t             ym_lfo_enabled;
     uint8_t             ym_lfo_freq;
+    uint8_t             ym_lfo_cnt;
+    uint32_t            ym_lfo_accum;
     uint16_t            ym_timer_a_reg;
     uint8_t             ym_timer_b_reg;
     uint8_t             ym_timer_ctrl;
@@ -151,8 +153,15 @@ typedef struct yd_save_state_blob {
     int32_t             ym_timer_b_cnt;
     uint8_t             ym_status;
     uint8_t             ym_ch3_mode;
+    uint16_t            ym_ch3_fnum[3];
+    uint8_t             ym_ch3_block[3];
+    uint8_t             ym_ch3_latch[3];
     uint64_t            ym_phase_accum;
+    uint32_t            ym_eg_accum;
     uint32_t            ym_env_tick;
+    int32_t             ym_lpf_prev_l;
+    int32_t             ym_lpf_prev_r;
+    uint16_t            ym_lpf_alpha;
 } yd_save_state_blob_t;
 
 static uint32_t yd_compute_fnv1a(const uint8_t *data, size_t len) {
@@ -411,6 +420,12 @@ static void yd_core_mix_audio(yd_core_t *core) {
         core->psg.sample_count = count;
     }
 
+    int32_t alpha  = (core->ym2612.lpf_alpha > 0u && core->ym2612.lpf_alpha <= 256u)
+                     ? (int32_t)core->ym2612.lpf_alpha
+                     : 168;
+    int32_t prev_l = core->ym2612.lpf_prev_l;
+    int32_t prev_r = core->ym2612.lpf_prev_r;
+
     for (uint32_t i = 0; i < count; i++) {
         int32_t ym_left   = core->ym2612.sample_buffer[i * 2u + 0u];
         int32_t ym_right  = core->ym2612.sample_buffer[i * 2u + 1u];
@@ -423,6 +438,12 @@ static void yd_core_mix_audio(yd_core_t *core) {
         int32_t mixed_l = (int32_t)ym_left  + (((int32_t)psg_out_l * 3) / 4);
         int32_t mixed_r = (int32_t)ym_right + (((int32_t)psg_out_r * 3) / 4);
 
+        /* Model 1 Genesis Analog RC Low-Pass Filter (Single-Pole IIR per channel) */
+        prev_l  = prev_l + (((mixed_l - prev_l) * alpha) >> 8);
+        prev_r  = prev_r + (((mixed_r - prev_r) * alpha) >> 8);
+        mixed_l = prev_l;
+        mixed_r = prev_r;
+
         if (mixed_l > 32767)       mixed_l = 32767;
         else if (mixed_l < -32768) mixed_l = -32768;
 
@@ -432,6 +453,9 @@ static void yd_core_mix_audio(yd_core_t *core) {
         core->psg.sample_buffer[i * 2u + 0u] = (int16_t)mixed_l;
         core->psg.sample_buffer[i * 2u + 1u] = (int16_t)mixed_r;
     }
+
+    core->ym2612.lpf_prev_l = prev_l;
+    core->ym2612.lpf_prev_r = prev_r;
 }
 
 int yd_core_run_frame(yd_core_t *core) {
@@ -753,6 +777,8 @@ bool yd_core_save_state(const yd_core_t *core, uint8_t *buffer, size_t size) {
     blob->ym_dac_enabled = core->ym2612.dac_enabled ? 1u : 0u;
     blob->ym_lfo_enabled = core->ym2612.lfo_enabled ? 1u : 0u;
     blob->ym_lfo_freq    = core->ym2612.lfo_freq;
+    blob->ym_lfo_cnt     = core->ym2612.lfo_cnt;
+    blob->ym_lfo_accum   = core->ym2612.lfo_accum;
     blob->ym_timer_a_reg = core->ym2612.timer_a_reg;
     blob->ym_timer_b_reg = core->ym2612.timer_b_reg;
     blob->ym_timer_ctrl  = core->ym2612.timer_ctrl;
@@ -760,8 +786,15 @@ bool yd_core_save_state(const yd_core_t *core, uint8_t *buffer, size_t size) {
     blob->ym_timer_b_cnt = core->ym2612.timer_b_cnt;
     blob->ym_status      = core->ym2612.status;
     blob->ym_ch3_mode    = core->ym2612.ch3_mode;
+    memcpy(blob->ym_ch3_fnum, core->ym2612.ch3_fnum, sizeof(blob->ym_ch3_fnum));
+    memcpy(blob->ym_ch3_block, core->ym2612.ch3_block, sizeof(blob->ym_ch3_block));
+    memcpy(blob->ym_ch3_latch, core->ym2612.ch3_latch, sizeof(blob->ym_ch3_latch));
     blob->ym_phase_accum = core->ym2612.phase_accum;
+    blob->ym_eg_accum    = core->ym2612.eg_accum;
     blob->ym_env_tick    = core->ym2612.env_tick;
+    blob->ym_lpf_prev_l  = core->ym2612.lpf_prev_l;
+    blob->ym_lpf_prev_r  = core->ym2612.lpf_prev_r;
+    blob->ym_lpf_alpha   = core->ym2612.lpf_alpha;
 
     /* Compute FNV-1a checksum over everything after `checksum` field */
     size_t hdr_offset = offsetof(yd_save_state_blob_t, system);
@@ -949,6 +982,8 @@ bool yd_core_load_state(yd_core_t *core, const uint8_t *buffer, size_t size) {
     core->ym2612.dac_enabled = (blob->ym_dac_enabled != 0u);
     core->ym2612.lfo_enabled = (blob->ym_lfo_enabled != 0u);
     core->ym2612.lfo_freq    = blob->ym_lfo_freq;
+    core->ym2612.lfo_cnt     = blob->ym_lfo_cnt;
+    core->ym2612.lfo_accum   = blob->ym_lfo_accum;
     core->ym2612.timer_a_reg = blob->ym_timer_a_reg;
     core->ym2612.timer_b_reg = blob->ym_timer_b_reg;
     core->ym2612.timer_ctrl  = blob->ym_timer_ctrl;
@@ -956,8 +991,17 @@ bool yd_core_load_state(yd_core_t *core, const uint8_t *buffer, size_t size) {
     core->ym2612.timer_b_cnt = blob->ym_timer_b_cnt;
     core->ym2612.status      = blob->ym_status;
     core->ym2612.ch3_mode    = blob->ym_ch3_mode;
+    memcpy(core->ym2612.ch3_fnum, blob->ym_ch3_fnum, sizeof(core->ym2612.ch3_fnum));
+    memcpy(core->ym2612.ch3_block, blob->ym_ch3_block, sizeof(core->ym2612.ch3_block));
+    memcpy(core->ym2612.ch3_latch, blob->ym_ch3_latch, sizeof(core->ym2612.ch3_latch));
     core->ym2612.phase_accum = blob->ym_phase_accum;
+    core->ym2612.eg_accum    = blob->ym_eg_accum;
     core->ym2612.env_tick    = blob->ym_env_tick;
+    core->ym2612.lpf_prev_l  = blob->ym_lpf_prev_l;
+    core->ym2612.lpf_prev_r  = blob->ym_lpf_prev_r;
+    core->ym2612.lpf_alpha   = (blob->ym_lpf_alpha > 0u && blob->ym_lpf_alpha <= 256u)
+                               ? blob->ym_lpf_alpha
+                               : 168u;
 
     free(blob);
     return true;
