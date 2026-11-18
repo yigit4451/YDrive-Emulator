@@ -427,7 +427,26 @@ RETRO_API bool RETRO_CALLCONV yd_retro_unserialize(const void *data, size_t size
     if (!g_core || !data) {
         return false;
     }
-    return yd_core_load_state(g_core, (const uint8_t *)data, size);
+    if (!yd_core_load_state(g_core, (const uint8_t *)data, size)) {
+        return false;
+    }
+    g_prev_audio_l = 0;
+    g_prev_audio_r = 0;
+    if (g_video_cb) {
+        const uint32_t *fb = yd_core_get_framebuffer(g_core);
+        if (g_core->system == YD_SYSTEM_GG) {
+            const uint32_t *gg_fb = fb + (YD_VDP_GG_VIEW_Y * YD_VDP_WIDTH) + YD_VDP_GG_VIEW_X;
+            g_video_cb(gg_fb,
+                       YD_VDP_GG_VIEW_W,
+                       YD_VDP_GG_VIEW_H,
+                       YD_VDP_WIDTH * sizeof(uint32_t));
+        } else {
+            uint16_t w = yd_core_get_screen_width(g_core);
+            uint16_t h = yd_core_get_screen_height(g_core);
+            g_video_cb(fb, w, h, (size_t)w * sizeof(uint32_t));
+        }
+    }
+    return true;
 }
 
 RETRO_API void RETRO_CALLCONV yd_retro_cheat_reset(void) {

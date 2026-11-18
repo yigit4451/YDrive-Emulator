@@ -86,7 +86,41 @@ struct SaveManagerView: View {
                 } else {
                     LazyVGrid(columns: gridColumns, alignment: .leading, spacing: isLandscapeOrWide ? 16 : 14) {
                         ForEach(savedSlots) { item in
-                            saveCard(item: item)
+                            Button {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                loadState(slot: item.slot)
+                            } label: {
+                                saveCard(item: item)
+                            }
+                            .buttonStyle(.plain)
+                            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .contextMenu {
+                                Button {
+                                    loadState(slot: item.slot)
+                                } label: {
+                                    Label(LocalizationHelper.string("saves.load", default: "Load"), systemImage: "play.fill")
+                                }
+
+                                Button {
+                                    overwriteSave(slot: item.slot)
+                                } label: {
+                                    Label(LocalizationHelper.string("saves.overwrite", default: "Overwrite"), systemImage: "arrow.triangle.2.circlepath")
+                                }
+
+                                Button {
+                                    shareManager.shareSaveState(gameFileName: engine.resolveGameFilePath(gameFileName), slot: item.slot)
+                                } label: {
+                                    Label(LocalizationHelper.string("share", default: "Share"), systemImage: "square.and.arrow.up")
+                                }
+
+                                Button(role: .destructive) {
+                                    slotToDelete = item.slot
+                                    showingDeleteAlert = true
+                                } label: {
+                                    Label(LocalizationHelper.string("delete", default: "Delete"), systemImage: "trash")
+                                }
+                            }
                         }
                     }
                     .padding(.horizontal, isLandscapeOrWide ? 24 : 16)
@@ -216,39 +250,10 @@ struct SaveManagerView: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 10)
         }
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.10), radius: 6, y: 2)
-        .onTapGesture {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            loadState(slot: item.slot)
-        }
-        .contextMenu {
-            Button {
-                loadState(slot: item.slot)
-            } label: {
-                Label(LocalizationHelper.string("saves.load", default: "Load"), systemImage: "play.fill")
-            }
-
-            Button {
-                overwriteSave(slot: item.slot)
-            } label: {
-                Label(LocalizationHelper.string("saves.overwrite", default: "Overwrite"), systemImage: "arrow.triangle.2.circlepath")
-            }
-
-            Button {
-                shareManager.shareSaveState(gameFileName: gameFileName, slot: item.slot)
-            } label: {
-                Label(LocalizationHelper.string("share", default: "Share"), systemImage: "square.and.arrow.up")
-            }
-
-            Button(role: .destructive) {
-                slotToDelete = item.slot
-                showingDeleteAlert = true
-            } label: {
-                Label(LocalizationHelper.string("delete", default: "Delete"), systemImage: "trash")
-            }
-        }
     }
 
     // MARK: – Empty Saves View
@@ -349,11 +354,14 @@ struct SaveManagerView: View {
     }
 
     private func deleteSave(slot: Int) {
-        let fileName = gameFileName
+        let resolvedFileName = engine.resolveGameFilePath(gameFileName)
+        let isYdCore = (engine.activeCoreType == .ydCore)
         Task.detached(priority: .userInitiated) {
-            let gameURL = URL(fileURLWithPath: fileName)
+            let gameURL = URL(fileURLWithPath: resolvedFileName)
             let gameDir = gameURL.deletingLastPathComponent()
-            let extensions = [".state", "_ydcore.state", ".jpg", ".png"]
+            let extensions = isYdCore
+                ? ["_ydcore.state", "_ydcore.jpg", "_ydcore.png"]
+                : [".state", ".jpg", ".png"]
             for ext in extensions {
                 let fileURL = gameDir.appendingPathComponent("slot\(slot)\(ext)")
                 try? FileManager.default.removeItem(at: fileURL)
@@ -361,7 +369,7 @@ struct SaveManagerView: View {
 
             if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                 let savesDir = docs.appendingPathComponent("Saves")
-                let safeName = fileName.replacingOccurrences(of: "/", with: "_")
+                let safeName = resolvedFileName.replacingOccurrences(of: "/", with: "_")
                 for ext in extensions {
                     let fileURL = savesDir.appendingPathComponent("\(safeName)_slot\(slot)\(ext)")
                     try? FileManager.default.removeItem(at: fileURL)
@@ -374,20 +382,21 @@ struct SaveManagerView: View {
     }
     
     private func fetchAllSaves() {
-        let fileName = gameFileName
+        let resolvedFileName = engine.resolveGameFilePath(gameFileName)
         let currentEngine = self.engine
+        let expectYdCore = (engine.activeCoreType == .ydCore)
         Task.detached(priority: .userInitiated) {
             var rawSaves = [Int: (date: Date, isYdCore: Bool)]()
-            let gameURL = URL(fileURLWithPath: fileName)
+            let gameURL = URL(fileURLWithPath: resolvedFileName)
             let gameDir = gameURL.deletingLastPathComponent()
 
-            // 1. Check game directory (slotX.state, slotX_ydcore.state)
+            // 1. Check game directory for saves matching the active core
             if let files = try? FileManager.default.contentsOfDirectory(atPath: gameDir.path) {
                 for file in files {
                     if file.hasPrefix("slot") {
                         let isYd = file.hasSuffix("_ydcore.state")
-                        let isState = file.hasSuffix(".state")
-                        if isYd || isState {
+                        let isPicoState = file.hasSuffix(".state") && !isYd
+                        if (expectYdCore && isYd) || (!expectYdCore && isPicoState) {
                             let numStr = file.replacingOccurrences(of: "slot", with: "")
                                 .replacingOccurrences(of: "_ydcore.state", with: "")
                                 .replacingOccurrences(of: ".state", with: "")
@@ -404,12 +413,12 @@ struct SaveManagerView: View {
             }
 
             // 2. Check legacy Saves/ folder
-            if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            if !expectYdCore, let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                 let savesDir = docs.appendingPathComponent("Saves", isDirectory: true)
-                let safeName = fileName.replacingOccurrences(of: "/", with: "_")
+                let safeName = resolvedFileName.replacingOccurrences(of: "/", with: "_")
                 if let files = try? FileManager.default.contentsOfDirectory(atPath: savesDir.path) {
                     for file in files {
-                        if file.hasPrefix("\(safeName)_slot"), file.hasSuffix(".state") {
+                        if file.hasPrefix("\(safeName)_slot"), file.hasSuffix(".state"), !file.hasSuffix("_ydcore.state") {
                             let numberString = file
                                 .replacingOccurrences(of: "\(safeName)_slot", with: "")
                                 .replacingOccurrences(of: ".state", with: "")
@@ -436,7 +445,7 @@ struct SaveManagerView: View {
 
             var items: [SaveSlotItem] = []
             for (slot, saveInfo) in rawSaves {
-                let thumbnail = await currentEngine.loadScreenshot(for: fileName, slot: slot)
+                let thumbnail = await currentEngine.loadScreenshot(for: resolvedFileName, slot: slot)
                 let coreTag = saveInfo.isYdCore ? "YD-Core" : "PicoDrive"
                 items.append(SaveSlotItem(
                     id: slot,

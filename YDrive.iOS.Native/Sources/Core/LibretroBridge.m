@@ -670,15 +670,15 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
     if (!_isRunning || !gCoreGameLoaded || gBridgeInstance != self || !gActiveCore || !data || data.length == 0) return NO;
     
     size_t expectedSize = gActiveCore->serialize_size();
-    if (expectedSize == 0 || data.length != expectedSize) {
-        os_log_error(gLog, "[CORE] State size mismatch: got %zu, expected %zu", data.length, expectedSize);
+    if (expectedSize == 0) {
+        os_log_error(gLog, "[CORE] Core does not support save states (size=0)");
         return NO;
     }
     
     if (gActiveCore->unserialize(data.bytes, data.length)) {
         return YES;
     } else {
-        os_log_error(gLog, "[CORE] unserialize failed");
+        os_log_error(gLog, "[CORE] unserialize failed (got %zu bytes, current serialize_size %zu)", data.length, expectedSize);
         return NO;
     }
 #else

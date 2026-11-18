@@ -250,7 +250,7 @@ struct EmulatorView: View {
         }
         .sheet(isPresented: $isSaveManagerPresented) {
             NavigationStack {
-                SaveManagerView(engine: engine, gameFileName: game.fileName, isPresented: $isSaveManagerPresented)
+                SaveManagerView(engine: engine, gameFileName: resolveRomPath(for: game.fileName), isPresented: $isSaveManagerPresented)
             }
             .presentationDetents([.large])
             .presentationBackground(.ultraThinMaterial)
@@ -271,7 +271,8 @@ struct EmulatorView: View {
         ) {
             Button(LocalizationHelper.string("emulator.save_and_exit", default: "Save and Quit")) {
                 Task {
-                    _ = await engine.saveState(for: game.fileName, slot: 0)
+                    let resolvedPath = resolveRomPath(for: game.fileName)
+                    _ = await engine.saveState(for: resolvedPath, slot: 0)
                     engine.stop()
                     dismiss()
                 }
@@ -463,8 +464,10 @@ struct EmulatorView: View {
 
     // ── Quick Load ────────────────────────────────────────────────────────────
     private func quickLoad() {
-        let gameURL = URL(fileURLWithPath: game.fileName)
+        let resolvedPath = resolveRomPath(for: game.fileName)
+        let gameURL = URL(fileURLWithPath: resolvedPath)
         let gameDir = gameURL.deletingLastPathComponent()
+        let expectYdCore = (engine.activeCoreType == .ydCore)
 
         var latestSlot: Int? = nil
         var latestDate: Date = .distantPast
@@ -472,9 +475,13 @@ struct EmulatorView: View {
         // Check in game's directory
         if let files = try? FileManager.default.contentsOfDirectory(atPath: gameDir.path) {
             for file in files {
-                guard file.hasPrefix("slot"), file.hasSuffix(".state") else { continue }
+                guard file.hasPrefix("slot") else { continue }
+                let isYd = file.hasSuffix("_ydcore.state")
+                let isPico = file.hasSuffix(".state") && !isYd
+                guard (expectYdCore && isYd) || (!expectYdCore && isPico) else { continue }
                 let numberStr = file
                     .replacingOccurrences(of: "slot", with: "")
+                    .replacingOccurrences(of: "_ydcore.state", with: "")
                     .replacingOccurrences(of: ".state", with: "")
                 guard let slot = Int(numberStr) else { continue }
                 if let attr = try? FileManager.default.attributesOfItem(atPath: gameDir.appendingPathComponent(file).path),
@@ -486,12 +493,12 @@ struct EmulatorView: View {
         }
 
         // Also check legacy Saves folder
-        if latestSlot == nil, let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+        if !expectYdCore, latestSlot == nil, let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
             let savesDir = docs.appendingPathComponent("Saves", isDirectory: true)
-            let safeName = game.fileName.replacingOccurrences(of: "/", with: "_")
+            let safeName = resolvedPath.replacingOccurrences(of: "/", with: "_")
             if let files = try? FileManager.default.contentsOfDirectory(atPath: savesDir.path) {
                 for file in files {
-                    guard file.hasPrefix("\(safeName)_slot"), file.hasSuffix(".state") else { continue }
+                    guard file.hasPrefix("\(safeName)_slot"), file.hasSuffix(".state"), !file.hasSuffix("_ydcore.state") else { continue }
                     let numberStr = file
                         .replacingOccurrences(of: "\(safeName)_slot", with: "")
                         .replacingOccurrences(of: ".state", with: "")
@@ -508,7 +515,7 @@ struct EmulatorView: View {
         guard let slot = latestSlot else { return }
 
         Task {
-            let success = await engine.loadState(for: game.fileName, slot: slot)
+            let success = await engine.loadState(for: resolvedPath, slot: slot)
             if success { engine.setPaused(false) }
         }
     }

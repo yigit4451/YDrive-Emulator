@@ -144,8 +144,6 @@ typedef struct yd_save_state_blob {
     uint8_t             ym_dac_enabled;
     uint8_t             ym_lfo_enabled;
     uint8_t             ym_lfo_freq;
-    uint8_t             ym_lfo_cnt;
-    uint32_t            ym_lfo_accum;
     uint16_t            ym_timer_a_reg;
     uint8_t             ym_timer_b_reg;
     uint8_t             ym_timer_ctrl;
@@ -153,12 +151,17 @@ typedef struct yd_save_state_blob {
     int32_t             ym_timer_b_cnt;
     uint8_t             ym_status;
     uint8_t             ym_ch3_mode;
+    uint64_t            ym_phase_accum;
+    uint32_t            ym_env_tick;
+    uint32_t            ym_v103_tail_pad;
+
+    /* Extended YM2612 & Analog Filter State (v1.0.4+, appended for v1.0.3 compatibility) */
+    uint8_t             ym_lfo_cnt;
+    uint32_t            ym_lfo_accum;
     uint16_t            ym_ch3_fnum[3];
     uint8_t             ym_ch3_block[3];
     uint8_t             ym_ch3_latch[3];
-    uint64_t            ym_phase_accum;
     uint32_t            ym_eg_accum;
-    uint32_t            ym_env_tick;
     int32_t             ym_lpf_prev_l;
     int32_t             ym_lpf_prev_r;
     uint16_t            ym_lpf_alpha;
@@ -807,29 +810,56 @@ bool yd_core_save_state(const yd_core_t *core, uint8_t *buffer, size_t size) {
 }
 
 bool yd_core_load_state(yd_core_t *core, const uint8_t *buffer, size_t size) {
-    if (!core || !buffer || size < sizeof(yd_save_state_blob_t)) {
+    size_t full_size   = sizeof(yd_save_state_blob_t);
+    size_t legacy_size = offsetof(yd_save_state_blob_t, ym_lfo_cnt);
+
+    if (!core || !buffer || size < legacy_size) {
         return false;
     }
 
-    yd_save_state_blob_t *blob = (yd_save_state_blob_t *)malloc(sizeof(yd_save_state_blob_t));
+    yd_save_state_blob_t *blob = (yd_save_state_blob_t *)calloc(1u, full_size);
     if (!blob) {
         return false;
     }
-    memcpy(blob, buffer, sizeof(*blob));
 
-    if (blob->magic != YD_STATE_MAGIC ||
-        blob->version != YD_STATE_VERSION ||
-        blob->blob_size != (uint32_t)sizeof(yd_save_state_blob_t)) {
+    /* Inspect 16-byte header first to support both v1.0.3 (legacy_size) and v1.0.4+ (full_size) blobs */
+    memcpy(blob, buffer, offsetof(yd_save_state_blob_t, system));
+
+    if (blob->magic != YD_STATE_MAGIC || blob->version != YD_STATE_VERSION) {
         free(blob);
         return false;
     }
 
+    size_t copy_size = 0u;
+    if (blob->blob_size == (uint32_t)full_size && size >= full_size) {
+        copy_size = full_size;
+    } else if (blob->blob_size == (uint32_t)legacy_size && size >= legacy_size) {
+        copy_size = legacy_size;
+    } else {
+        free(blob);
+        return false;
+    }
+
+    memcpy(blob, buffer, copy_size);
+
     size_t   hdr_offset = offsetof(yd_save_state_blob_t, system);
     uint32_t expected   = yd_compute_fnv1a(((const uint8_t *)blob) + hdr_offset,
-                                           sizeof(*blob) - hdr_offset);
+                                           copy_size - hdr_offset);
     if (blob->checksum != expected) {
         free(blob);
         return false;
+    }
+
+    if (copy_size == legacy_size) {
+        /* Reconstruct Ch3 special mode frequency registers from raw bank 0 registers for v1.0.3 saves */
+        for (int idx = 0; idx < 3; idx++) {
+            uint8_t hi = blob->ym_regs[0][0xACu + (uint8_t)idx];
+            uint8_t lo = blob->ym_regs[0][0xA8u + (uint8_t)idx];
+            blob->ym_ch3_latch[idx] = hi;
+            blob->ym_ch3_fnum[idx]  = (uint16_t)((((uint16_t)hi & 0x07u) << 8) | (uint16_t)lo);
+            blob->ym_ch3_block[idx] = (uint8_t)((hi >> 3) & 0x07u);
+        }
+        blob->ym_lpf_alpha = 168u;
     }
 
     yd_core_set_system(core, (yd_system_type_t)blob->system, (yd_region_t)blob->region);
@@ -1002,6 +1032,17 @@ bool yd_core_load_state(yd_core_t *core, const uint8_t *buffer, size_t size) {
     core->ym2612.lpf_alpha   = (blob->ym_lpf_alpha > 0u && blob->ym_lpf_alpha <= 256u)
                                ? blob->ym_lpf_alpha
                                : 168u;
+
+    /* Immediately render restored VDP state into framebuffer */
+    if (core->system == YD_SYSTEM_MD) {
+        for (uint16_t line = 0u; line < core->md_vdp.active_height; line++) {
+            yd_md_vdp_render_scanline(&core->md_vdp, line);
+        }
+    } else {
+        for (uint16_t line = 0u; line < core->vdp.active_height; line++) {
+            yd_vdp_render_scanline(&core->vdp, line);
+        }
+    }
 
     free(blob);
     return true;

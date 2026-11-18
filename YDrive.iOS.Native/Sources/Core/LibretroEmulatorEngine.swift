@@ -148,6 +148,7 @@ final class LibretroEmulatorEngine: ObservableObject {
     private(set) var videoHeight: Int   = 224
     private(set) var aspectRatio: Float = 4.0 / 3.0
     private(set) var targetFPS:   Double = 60.0
+    private(set) var currentRomPath: String?
 
     // ── Private ──────────────────────────────────────────────────────────────
     private let bridge     = YDriveLibretroBridge()
@@ -174,6 +175,7 @@ final class LibretroEmulatorEngine: ObservableObject {
         sessionID += 1
         let session = sessionID
         errorMessage = nil
+        currentRomPath = romPath
 
         // Read persistent Experimental Settings (PicoDrive vs YD-Core v1.2.0)
         let settings = CoreSettings.current()
@@ -346,8 +348,48 @@ final class LibretroEmulatorEngine: ObservableObject {
     // MARK: - Save / Load States
     // ─────────────────────────────────────────────────────────────────────────
     
+    nonisolated static func resolveGameFilePath(_ gameFileName: String, activeRomPath: String? = nil) -> String {
+        if FileManager.default.fileExists(atPath: gameFileName) {
+            return gameFileName
+        }
+        let name = (gameFileName as NSString).lastPathComponent
+        if let active = activeRomPath,
+           (active as NSString).lastPathComponent == name,
+           FileManager.default.fileExists(atPath: active) {
+            return active
+        }
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return gameFileName
+        }
+        let romsDir = docs.appendingPathComponent("ROM's", isDirectory: true)
+        let parentName = ((gameFileName as NSString).deletingLastPathComponent as NSString).lastPathComponent
+        if !parentName.isEmpty && parentName != "ROM's" {
+            let directCandidate = romsDir.appendingPathComponent(parentName, isDirectory: true).appendingPathComponent(name).path
+            if FileManager.default.fileExists(atPath: directCandidate) {
+                return directCandidate
+            }
+        }
+        if let enumerator = FileManager.default.enumerator(at: romsDir, includingPropertiesForKeys: [.isRegularFileKey]) {
+            for case let fileURL as URL in enumerator {
+                if fileURL.lastPathComponent == name {
+                    return fileURL.path
+                }
+            }
+        }
+        let rootCandidate = docs.appendingPathComponent(name).path
+        if FileManager.default.fileExists(atPath: rootCandidate) {
+            return rootCandidate
+        }
+        return activeRomPath ?? gameFileName
+    }
+
+    func resolveGameFilePath(_ gameFileName: String) -> String {
+        Self.resolveGameFilePath(gameFileName, activeRomPath: currentRomPath)
+    }
+
     private func getSavesDirectory(for gameFileName: String) -> URL {
-        let gameURL = URL(fileURLWithPath: gameFileName)
+        let resolvedPath = resolveGameFilePath(gameFileName)
+        let gameURL = URL(fileURLWithPath: resolvedPath)
         let gameDir = gameURL.deletingLastPathComponent()
         if gameDir.path.contains("ROM's") && gameDir.lastPathComponent != "ROM's" {
             return gameDir
@@ -361,14 +403,15 @@ final class LibretroEmulatorEngine: ObservableObject {
     }
     
     private func saveStateURL(for gameFileName: String, slot: Int) -> URL {
+        let resolvedPath = resolveGameFilePath(gameFileName)
         let suffix = (activeCoreType == .ydCore) ? "_ydcore.state" : ".state"
-        let gameURL = URL(fileURLWithPath: gameFileName)
+        let gameURL = URL(fileURLWithPath: resolvedPath)
         let gameDir = gameURL.deletingLastPathComponent()
         if gameDir.path.contains("ROM's") && gameDir.lastPathComponent != "ROM's" {
             return gameDir.appendingPathComponent("slot\(slot)\(suffix)")
         }
-        let safeName = gameFileName.replacingOccurrences(of: "/", with: "_")
-        return getSavesDirectory(for: gameFileName).appendingPathComponent("\(safeName)_slot\(slot)\(suffix)")
+        let safeName = resolvedPath.replacingOccurrences(of: "/", with: "_")
+        return getSavesDirectory(for: resolvedPath).appendingPathComponent("\(safeName)_slot\(slot)\(suffix)")
     }
     
     func hasSaveState(for gameFileName: String, slot: Int) -> Bool {
@@ -417,17 +460,20 @@ final class LibretroEmulatorEngine: ObservableObject {
             return img
         }
 
-        let gameURL = URL(fileURLWithPath: gameFileName)
-        let gameDir = gameURL.deletingLastPathComponent()
-        let altJpg = gameDir.appendingPathComponent("slot\(slot).jpg")
-        if FileManager.default.fileExists(atPath: altJpg.path),
-           let img = UIImage(contentsOfFile: altJpg.path) {
-            return img
-        }
-        let altPng = gameDir.appendingPathComponent("slot\(slot).png")
-        if FileManager.default.fileExists(atPath: altPng.path),
-           let img = UIImage(contentsOfFile: altPng.path) {
-            return img
+        if activeCoreType == .picodrive {
+            let resolvedPath = resolveGameFilePath(gameFileName)
+            let gameURL = URL(fileURLWithPath: resolvedPath)
+            let gameDir = gameURL.deletingLastPathComponent()
+            let altJpg = gameDir.appendingPathComponent("slot\(slot).jpg")
+            if FileManager.default.fileExists(atPath: altJpg.path),
+               let img = UIImage(contentsOfFile: altJpg.path) {
+                return img
+            }
+            let altPng = gameDir.appendingPathComponent("slot\(slot).png")
+            if FileManager.default.fileExists(atPath: altPng.path),
+               let img = UIImage(contentsOfFile: altPng.path) {
+                return img
+            }
         }
         return nil
     }
@@ -446,6 +492,7 @@ final class LibretroEmulatorEngine: ObservableObject {
                     return
                 }
                 do {
+                    try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try data.write(to: url, options: .atomic)
                     if let img = capturedImage,
                        let imgData = img.jpegData(compressionQuality: 0.85) ?? img.pngData() {
@@ -477,6 +524,7 @@ final class LibretroEmulatorEngine: ObservableObject {
         return await withCheckedContinuation { continuation in
             Self.sharedEmulationQueue.async {
                 guard let data = try? Data(contentsOf: targetURL) else {
+                    log.error("[ENGINE] Save state file not found at: \(targetURL.path, privacy: .public)")
                     continuation.resume(returning: false)
                     return
                 }
