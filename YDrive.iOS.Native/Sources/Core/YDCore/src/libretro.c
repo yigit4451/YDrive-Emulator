@@ -110,8 +110,8 @@ static void yd_retro_poll_inputs(void) {
     for (unsigned port = 0; port < 2; port++) {
         uint16_t raw = yd_retro_query_joypad_bits(port);
 
-        if (g_core->system == YD_SYSTEM_MD) {
-            /* SEGA Genesis 3-Button / 6-Button Controller Mapping */
+        if (g_core->system == YD_SYSTEM_MD || g_core->system == YD_SYSTEM_MCD) {
+            /* SEGA Genesis & SEGA CD 3-Button / 6-Button Controller Mapping */
             uint16_t md_btns = 0u;
             if (raw & (1u << RETRO_DEVICE_ID_JOYPAD_UP))     md_btns |= YD_MD_BTN_UP;
             if (raw & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN))   md_btns |= YD_MD_BTN_DOWN;
@@ -202,7 +202,7 @@ RETRO_API void RETRO_CALLCONV yd_retro_get_system_info(struct retro_system_info 
     memset(info, 0, sizeof(*info));
     info->library_name     = "YD-Core";
     info->library_version  = YD_CORE_VERSION_STRING;
-    info->valid_extensions = "sms|gg|md|gen|bin|smd";
+    info->valid_extensions = "sms|gg|md|gen|bin|smd|cue|iso";
     info->need_fullpath    = false;
     info->block_extract    = false;
 }
@@ -256,6 +256,110 @@ RETRO_API void RETRO_CALLCONV yd_retro_reset(void) {
     g_prev_audio_r = 0;
 }
 
+static bool yd_retro_try_load_bios_file(yd_core_t *core, const char *dir, const char *filename) {
+    if (!core || !dir || !filename) {
+        return false;
+    }
+    char full_path[1024];
+    int n = snprintf(full_path, sizeof(full_path), "%s/%s", dir, filename);
+    if (n <= 0 || (size_t)n >= sizeof(full_path)) {
+        return false;
+    }
+    FILE *fp = fopen(full_path, "rb");
+    if (!fp) {
+        return false;
+    }
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fclose(fp);
+        return false;
+    }
+    long flen = ftell(fp);
+    if (flen < (long)YD_MCD_BIOS_SIZE || fseek(fp, 0, SEEK_SET) != 0) {
+        fclose(fp);
+        return false;
+    }
+    size_t read_len = ((size_t)flen > YD_MCD_BIOS_SIZE * 2u) ? (YD_MCD_BIOS_SIZE * 2u) : (size_t)flen;
+    uint8_t *buf = (uint8_t *)malloc(read_len);
+    if (!buf) {
+        fclose(fp);
+        return false;
+    }
+    size_t got = fread(buf, 1u, read_len, fp);
+    fclose(fp);
+    if (got < YD_MCD_BIOS_SIZE) {
+        free(buf);
+        return false;
+    }
+    bool ok = yd_md_cd_load_bios(&core->md_cd, buf, got);
+    free(buf);
+    return ok;
+}
+
+static bool yd_retro_load_sega_cd_disc(const struct retro_game_info *game) {
+    if (!g_core || !game || !game->path) {
+        return false;
+    }
+
+    uint8_t hdr_buf[1024];
+    size_t  hdr_len = 0u;
+    memset(hdr_buf, 0, sizeof(hdr_buf));
+
+    if (game->data && game->size >= 0x210u && yd_str_ends_with_ci(game->path, ".iso")) {
+        hdr_len = (game->size < sizeof(hdr_buf)) ? game->size : sizeof(hdr_buf);
+        memcpy(hdr_buf, game->data, hdr_len);
+    } else {
+        FILE *fp = fopen(game->path, "rb");
+        if (fp) {
+            hdr_len = fread(hdr_buf, 1u, sizeof(hdr_buf), fp);
+            fclose(fp);
+        }
+    }
+
+    yd_md_cd_attach_disc(&g_core->md_cd, game->path, hdr_buf, hdr_len);
+
+    const char *sys_dir = NULL;
+    if (g_environ_cb) {
+        g_environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, (void *)&sys_dir);
+    }
+    if (!sys_dir || sys_dir[0] == '\0') {
+        sys_dir = ".";
+    }
+
+    /* Prioritize BIOS matching detected disc region, with fallback to any installed BIOS */
+    const char *candidates[6];
+    if (g_core->md_cd.region == YD_MCD_REGION_EU) {
+        candidates[0] = "bios_CD_E.bin"; candidates[1] = "bios_cd_e.bin";
+        candidates[2] = "bios_CD_U.bin"; candidates[3] = "bios_cd_u.bin";
+        candidates[4] = "bios_CD_J.bin"; candidates[5] = "bios_cd_j.bin";
+    } else if (g_core->md_cd.region == YD_MCD_REGION_JP) {
+        candidates[0] = "bios_CD_J.bin"; candidates[1] = "bios_cd_j.bin";
+        candidates[2] = "bios_CD_U.bin"; candidates[3] = "bios_cd_u.bin";
+        candidates[4] = "bios_CD_E.bin"; candidates[5] = "bios_cd_e.bin";
+    } else {
+        candidates[0] = "bios_CD_U.bin"; candidates[1] = "bios_cd_u.bin";
+        candidates[2] = "bios_CD_E.bin"; candidates[3] = "bios_cd_e.bin";
+        candidates[4] = "bios_CD_J.bin"; candidates[5] = "bios_cd_j.bin";
+    }
+
+    bool bios_ok = false;
+    for (int i = 0; i < 6; i++) {
+        if (yd_retro_try_load_bios_file(g_core, sys_dir, candidates[i])) {
+            bios_ok = true;
+            break;
+        }
+    }
+    if (!bios_ok) {
+        return false;
+    }
+
+    yd_region_t reg = (g_core->md_cd.region == YD_MCD_REGION_EU) ? YD_REGION_PAL : YD_REGION_NTSC;
+    yd_core_set_system(g_core, YD_SYSTEM_MCD, reg);
+    g_core->rom_loaded = true;
+    yd_core_reset(g_core);
+    yd_retro_update_variables();
+    return true;
+}
+
 RETRO_API bool RETRO_CALLCONV yd_retro_load_game(const struct retro_game_info *game) {
     if (!game) {
         return false;
@@ -270,6 +374,10 @@ RETRO_API bool RETRO_CALLCONV yd_retro_load_game(const struct retro_game_info *g
     enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;
     if (g_environ_cb) {
         g_environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt);
+    }
+
+    if (game->path && (yd_str_ends_with_ci(game->path, ".cue") || yd_str_ends_with_ci(game->path, ".iso"))) {
+        return yd_retro_load_sega_cd_disc(game);
     }
 
     const uint8_t *rom_buf  = (const uint8_t *)game->data;
@@ -341,6 +449,7 @@ RETRO_API void RETRO_CALLCONV yd_retro_unload_game(void) {
     if (g_core) {
         yd_mmu_destroy(&g_core->mmu);
         yd_md_mmu_destroy(&g_core->md_mmu);
+        yd_md_cd_destroy(&g_core->md_cd);
         yd_core_init(g_core);
     }
 }
@@ -464,15 +573,18 @@ RETRO_API void *RETRO_CALLCONV yd_retro_get_memory_data(unsigned id) {
     }
     switch (id & RETRO_MEMORY_MASK) {
         case RETRO_MEMORY_SAVE_RAM:
+            if (g_core->system == YD_SYSTEM_MCD) {
+                return (void *)g_core->md_cd.bram;
+            }
             return (g_core->system == YD_SYSTEM_MD)
                    ? (void *)g_core->md_mmu.sram
                    : (void *)g_core->mmu.cart_ram;
         case RETRO_MEMORY_SYSTEM_RAM:
-            return (g_core->system == YD_SYSTEM_MD)
+            return (g_core->system == YD_SYSTEM_MD || g_core->system == YD_SYSTEM_MCD)
                    ? (void *)g_core->md_mmu.work_ram
                    : (void *)g_core->mmu.sys_ram;
         case RETRO_MEMORY_VIDEO_RAM:
-            return (g_core->system == YD_SYSTEM_MD)
+            return (g_core->system == YD_SYSTEM_MD || g_core->system == YD_SYSTEM_MCD)
                    ? (void *)g_core->md_vdp.vram
                    : (void *)g_core->vdp.vram;
         default:
@@ -486,15 +598,18 @@ RETRO_API size_t RETRO_CALLCONV yd_retro_get_memory_size(unsigned id) {
     }
     switch (id & RETRO_MEMORY_MASK) {
         case RETRO_MEMORY_SAVE_RAM:
+            if (g_core->system == YD_SYSTEM_MCD) {
+                return YD_MCD_BRAM_SIZE;
+            }
             return (g_core->system == YD_SYSTEM_MD)
                    ? YD_MD_SRAM_SIZE
                    : YD_MMU_CART_RAM_SIZE;
         case RETRO_MEMORY_SYSTEM_RAM:
-            return (g_core->system == YD_SYSTEM_MD)
+            return (g_core->system == YD_SYSTEM_MD || g_core->system == YD_SYSTEM_MCD)
                    ? YD_MD_WORK_RAM_SIZE
                    : YD_MMU_SYS_RAM_SIZE;
         case RETRO_MEMORY_VIDEO_RAM:
-            return (g_core->system == YD_SYSTEM_MD)
+            return (g_core->system == YD_SYSTEM_MD || g_core->system == YD_SYSTEM_MCD)
                    ? YD_MD_VDP_VRAM_SIZE
                    : YD_VDP_VRAM_SIZE;
         default:

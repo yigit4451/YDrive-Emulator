@@ -209,6 +209,10 @@ static bool env_callback(unsigned cmd, void *data) {
                 var->value = (bridge && bridge.forceSixButtonPad) ? "enabled" : "disabled";
                 return true;
             }
+            if (strcmp(var->key, "yd_sega_cd_experimental") == 0) {
+                var->value = (bridge && bridge.segaCDExperimentalEnabled) ? "enabled" : "disabled";
+                return true;
+            }
         }
         return false;
     }
@@ -342,6 +346,7 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
         _fastMemoryEnabled         = YES;
         _audioInterpolationEnabled = NO;
         _forceSixButtonPad         = NO;
+        _segaCDExperimentalEnabled = NO;
         _isRunning                 = NO;
         _videoWidth                = 320;
         _videoHeight               = 224;
@@ -398,14 +403,14 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
         .has_io_ports_reset         = false,
     };
 
-    // Note: SEGA CD (.chd / .cue / .iso) or 32X (.32x) automatically fall back to PicoDrive
+    // Note: 32X (.32x) and .chd always fall back to PicoDrive;
+    // SEGA CD (.cue / .iso) routes to YD-Core when segaCDExperimentalEnabled is ON, otherwise falls back to PicoDrive.
     NSString *ext = romPath.pathExtension.lowercaseString;
-    BOOL isCDOr32X = ([ext isEqualToString:@"chd"] ||
-                      [ext isEqualToString:@"cue"] ||
-                      [ext isEqualToString:@"iso"] ||
-                      [ext isEqualToString:@"32x"]);
+    BOOL isCueOrIso = ([ext isEqualToString:@"cue"] || [ext isEqualToString:@"iso"]);
+    BOOL isChdOr32X = ([ext isEqualToString:@"chd"] || [ext isEqualToString:@"32x"]);
+    BOOL canUseYDCore = !isChdOr32X && (!isCueOrIso || self.segaCDExperimentalEnabled);
 
-    if (self.selectedCore == YDriveEmulationCoreYDCore && !isCDOr32X) {
+    if (self.selectedCore == YDriveEmulationCoreYDCore && canUseYDCore) {
         gActiveCore = &kYDCoreResolvedTable;
     } else {
         gActiveCore = &kPicoDriveTable;
@@ -441,7 +446,7 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
     const char *pathC = romPath.fileSystemRepresentation;
     retro_game_info gameInfo = { .path = pathC, .data = NULL, .size = 0, .meta = NULL };
 
-    if (!sysInfo.need_fullpath) {
+    if (!sysInfo.need_fullpath && !isCueOrIso) {
         // Buffer mode: read ROM into memory
         NSData *romData = [NSData dataWithContentsOfFile:romPath];
         if (!romData) {

@@ -179,11 +179,21 @@ final class LibretroEmulatorEngine: ObservableObject {
 
         // Read persistent Experimental Settings (PicoDrive vs YD-Core v1.2.0)
         let settings = CoreSettings.current()
-        self.activeCoreType              = settings.selectedCore
-        bridge.selectedCore              = (settings.selectedCore == .ydCore) ? .ydCore : .picoDrive
-        bridge.fastMemoryEnabled         = settings.fastMemory
-        bridge.audioInterpolationEnabled = settings.audioInterpolation
-        bridge.forceSixButtonPad         = settings.forceSixButton
+        let ext = URL(fileURLWithPath: romPath).pathExtension.lowercased()
+        let isCueOrIso = (ext == "cue" || ext == "iso")
+        let isChdOr32X = (ext == "chd" || ext == "32x")
+        let effectiveCore: EmulationCoreType
+        if settings.selectedCore == .ydCore && !isChdOr32X && (!isCueOrIso || settings.segaCDExperimental) {
+            effectiveCore = .ydCore
+        } else {
+            effectiveCore = .picodrive
+        }
+        self.activeCoreType               = effectiveCore
+        bridge.selectedCore               = (effectiveCore == .ydCore) ? .ydCore : .picoDrive
+        bridge.fastMemoryEnabled          = settings.fastMemory
+        bridge.audioInterpolationEnabled  = settings.audioInterpolation
+        bridge.forceSixButtonPad          = settings.forceSixButton
+        bridge.segaCDExperimentalEnabled  = settings.segaCDExperimental
 
         log.info("[ENGINE] start() — ROM: \(romPath, privacy: .public), Core: \(settings.selectedCore.rawValue, privacy: .public)")
 

@@ -6,6 +6,7 @@ struct ExperimentalSettingsView: View {
     @AppStorage(CoreSettings.fastMemoryKey)         private var fastMemory: Bool = true
     @AppStorage(CoreSettings.audioInterpolationKey) private var audioInterpolation: Bool = false
     @AppStorage(CoreSettings.forceSixButtonKey)     private var forceSixButton: Bool = false
+    @AppStorage(CoreSettings.segaCDExperimentalKey) private var segaCDExperimental: Bool = false
 
     @State private var showConfirmationAlert: Bool = false
 
@@ -42,6 +43,9 @@ struct ExperimentalSettingsView: View {
                     .tint(.blue)
 
                 Toggle("6-Buton Kontrolcü Zorla", isOn: $forceSixButton)
+                    .tint(.blue)
+
+                Toggle(LocalizationHelper.string("settings.sega_cd_experimental", default: "SEGA CD (Experimental)"), isOn: $segaCDExperimental)
                     .tint(.blue)
             }
             .disabled(!enableExperimentalCore)

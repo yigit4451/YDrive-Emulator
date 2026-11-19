@@ -172,12 +172,13 @@
 "Vazgeç" = "إلغاء";
 "Aç" = "تفعيل";
 "settings.experimental" = "تجريبي";
-"settings.experimental_footer" = "الميزات التجريبية قيد التطوير النشط وقد تسبب عدم استقرار.";
+"settings.experimental_footer" = "الميزات التجريبية قيد التطوير النشط وقد تسبب عدم استقرار. يتطلب خيار SEGA CD (تجريبي) ملف BIOS صالحاً لجهاز SEGA CD.";
 "settings.experimental_core" = "نواة تجريبية (YD-Core)";
 "settings.emulation_core" = "نواة المحاكاة";
 "settings.dma" = "الوصول المباشر للذاكرة (DMA)";
 "settings.audio_interpolation" = "استيفاء الصوت (44.1 كيلوهرتز)";
 "settings.force_6button" = "فرض وحدة تحكم 6 أزرار";
+"settings.sega_cd_experimental" = "SEGA CD (تجريبي)";
 "settings.experimental_alert_title" = "ميزات تجريبية";
 "settings.experimental_alert_message" = "الميزات التجريبية قيد التطوير وقد تحتوي على أخطاء. هل ما زلت ترغب في تفعيلها؟";
 "settings.enable" = "تفعيل";

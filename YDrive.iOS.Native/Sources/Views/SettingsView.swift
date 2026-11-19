@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(CoreSettings.fastMemoryKey)         private var fastMemory: Bool = true
     @AppStorage(CoreSettings.audioInterpolationKey) private var audioInterpolation: Bool = false
     @AppStorage(CoreSettings.forceSixButtonKey)     private var forceSixButton: Bool = false
+    @AppStorage(CoreSettings.segaCDExperimentalKey) private var segaCDExperimental: Bool = false
 
     @State private var showExperimentalAlert: Bool = false
 
@@ -95,7 +96,7 @@ struct SettingsView: View {
                 // ── DENEYSEL (EXPERIMENTAL) ───────────────────────────────────
                 Section(
                     header: Label(LocalizationHelper.string("settings.experimental", default: "Experimental"), systemImage: "flask.fill"),
-                    footer: Text(LocalizationHelper.string("settings.experimental_footer", default: "Experimental features are under active development and may cause instability."))
+                    footer: Text(LocalizationHelper.string("settings.experimental_footer", default: "Experimental features are under active development and may cause instability. SEGA CD (Experimental) requires a valid SEGA CD BIOS file."))
                 ) {
                     Toggle(LocalizationHelper.string("settings.experimental_core", default: "Experimental Core (YD-Core)"), isOn: experimentalCoreBinding)
                         .tint(.blue)
@@ -111,6 +112,11 @@ struct SettingsView: View {
                         .opacity(enableExperimentalCore ? 1.0 : 0.45)
 
                     Toggle(LocalizationHelper.string("settings.force_6button", default: "Force 6-Button Controller"), isOn: $forceSixButton)
+                        .tint(.blue)
+                        .disabled(!enableExperimentalCore)
+                        .opacity(enableExperimentalCore ? 1.0 : 0.45)
+
+                    Toggle(LocalizationHelper.string("settings.sega_cd_experimental", default: "SEGA CD (Experimental)"), isOn: $segaCDExperimental)
                         .tint(.blue)
                         .disabled(!enableExperimentalCore)
                         .opacity(enableExperimentalCore ? 1.0 : 0.45)

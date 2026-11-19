@@ -58,6 +58,7 @@ __attribute__((swift_attr("@Sendable")))
 @property (nonatomic, assign) BOOL fastMemoryEnabled;
 @property (nonatomic, assign) BOOL audioInterpolationEnabled;
 @property (nonatomic, assign) BOOL forceSixButtonPad;
+@property (nonatomic, assign) BOOL segaCDExperimentalEnabled;
 
 /// YES when the core should skip frame execution. Thread-safe atomic property.
 @property (atomic, assign) BOOL isPaused;

@@ -217,10 +217,11 @@ void yd_core_init(yd_core_t *core) {
     z80_init(&core->cpu, &zbus);
     z80_reset_sms_post_bios(&core->cpu);
 
-    /* 2. Initialize 16/32-bit SEGA Genesis / Mega Drive Subsystem */
+    /* 2. Initialize 16/32-bit SEGA Genesis / Mega Drive & SEGA CD Subsystem */
     yd_md_mmu_init(&core->md_mmu);
     yd_md_vdp_init(&core->md_vdp);
     yd_ym2612_init(&core->ym2612, YD_MD_CPU_CLOCK_NTSC, YD_PSG_DEFAULT_SAMPLE_RATE);
+    yd_md_cd_init(&core->md_cd);
 
     m68k_bus_t mbus;
     yd_md_mmu_bind_m68k_bus(&core->md_mmu, &mbus, &core->md_cpu);
@@ -256,6 +257,7 @@ void yd_core_destroy(yd_core_t *core) {
     }
     yd_mmu_destroy(&core->mmu);
     yd_md_mmu_destroy(&core->md_mmu);
+    yd_md_cd_destroy(&core->md_cd);
     free(core);
 }
 
@@ -276,11 +278,31 @@ void yd_core_set_system(yd_core_t *core, yd_system_type_t system, yd_region_t re
                       (system == YD_SYSTEM_GG),
                       (region == YD_REGION_PAL));
 
-    yd_md_mmu_set_region(&core->md_mmu, true, (region == YD_REGION_PAL));
+    if (system == YD_SYSTEM_MCD) {
+        yd_md_cd_handlers_t cd_handlers;
+        cd_handlers.enabled      = true;
+        cd_handlers.ctx          = &core->md_cd;
+        cd_handlers.main_read8   = yd_md_cd_main_read8;
+        cd_handlers.main_read16  = yd_md_cd_main_read16;
+        cd_handlers.main_write8  = yd_md_cd_main_write8;
+        cd_handlers.main_write16 = yd_md_cd_main_write16;
+        cd_handlers.gate_read8   = yd_md_cd_gate_read8;
+        cd_handlers.gate_read16  = yd_md_cd_gate_read16;
+        cd_handlers.gate_write8  = yd_md_cd_gate_write8;
+        cd_handlers.gate_write16 = yd_md_cd_gate_write16;
+        yd_md_mmu_set_cd_handlers(&core->md_mmu, &cd_handlers);
+    } else {
+        yd_md_mmu_set_cd_handlers(&core->md_mmu, NULL);
+    }
+
+    bool is_overseas = (system == YD_SYSTEM_MCD)
+                       ? (core->md_cd.region != YD_MCD_REGION_JP)
+                       : true;
+    yd_md_mmu_set_region(&core->md_mmu, is_overseas, (region == YD_REGION_PAL));
     yd_md_vdp_set_pal(&core->md_vdp, (region == YD_REGION_PAL));
 
     /* Bind Z80 bus either to Genesis sound subsystem or 8-bit SMS/GG MMU */
-    if (system == YD_SYSTEM_MD) {
+    if (system == YD_SYSTEM_MD || system == YD_SYSTEM_MCD) {
         yd_md_mmu_bind_z80_bus(&core->md_mmu, &core->cpu.bus, &core->cpu);
     } else {
         yd_mmu_bind_z80_bus(&core->mmu, &core->cpu.bus);
@@ -378,7 +400,10 @@ void yd_core_reset(yd_core_t *core) {
         return;
     }
 
-    if (core->system == YD_SYSTEM_MD) {
+    if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
+        if (core->system == YD_SYSTEM_MCD) {
+            yd_md_cd_reset(&core->md_cd);
+        }
         yd_md_mmu_reset(&core->md_mmu);
         memset(core->md_mmu.z80_ram, 0, 0x2000u);
         core->md_mmu.z80_bank_addr = 0u;
@@ -406,9 +431,12 @@ int yd_core_step(yd_core_t *core) {
     if (!core) {
         return 0;
     }
-    if (core->system == YD_SYSTEM_MD) {
+    if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
         int mcyc = m68k_step(&core->md_cpu);
         yd_ym2612_step_cycles(&core->ym2612, mcyc);
+        if (core->system == YD_SYSTEM_MCD) {
+            yd_md_cd_step_cycles(&core->md_cd, mcyc);
+        }
         return mcyc;
     }
     int cyc = z80_step(&core->cpu);
@@ -469,9 +497,9 @@ int yd_core_run_frame(yd_core_t *core) {
     yd_psg_begin_frame(&core->psg);
 
     /* ======================================================================
-     * SEGA Genesis / Mega Drive Frame Execution (M68K + Mode 5 VDP + YM2612 + PSG)
+     * SEGA Genesis / Mega Drive & SEGA CD Frame Execution
      * ====================================================================== */
-    if (core->system == YD_SYSTEM_MD) {
+    if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
         yd_ym2612_begin_frame(&core->ym2612);
 
         uint16_t total_lines = (core->region == YD_REGION_PAL)
@@ -544,6 +572,9 @@ int yd_core_run_frame(yd_core_t *core) {
 
                 /* Step YM2612 FM/DAC immediately per instruction so 0x2A PCM writes have zero lag */
                 yd_ym2612_step_cycles(&core->ym2612, step_cyc);
+                if (core->system == YD_SYSTEM_MCD) {
+                    yd_md_cd_step_cycles(&core->md_cd, step_cyc);
+                }
             }
 
             if (!hblank_entered) {
@@ -1034,7 +1065,7 @@ bool yd_core_load_state(yd_core_t *core, const uint8_t *buffer, size_t size) {
                                : 168u;
 
     /* Immediately render restored VDP state into framebuffer */
-    if (core->system == YD_SYSTEM_MD) {
+    if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
         for (uint16_t line = 0u; line < core->md_vdp.active_height; line++) {
             yd_md_vdp_render_scanline(&core->md_vdp, line);
         }
@@ -1056,7 +1087,7 @@ const uint32_t *yd_core_get_framebuffer(const yd_core_t *core) {
     if (!core) {
         return NULL;
     }
-    if (core->system == YD_SYSTEM_MD) {
+    if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
         return core->md_vdp.framebuffer;
     }
     return core->vdp.framebuffer;
@@ -1079,7 +1110,7 @@ uint16_t yd_core_get_screen_width(const yd_core_t *core) {
     if (!core) {
         return YD_VDP_WIDTH;
     }
-    if (core->system == YD_SYSTEM_MD) {
+    if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
         return core->md_vdp.active_width;
     }
     return YD_VDP_WIDTH;
@@ -1089,7 +1120,7 @@ uint16_t yd_core_get_screen_height(const yd_core_t *core) {
     if (!core) {
         return YD_VDP_HEIGHT_STD;
     }
-    if (core->system == YD_SYSTEM_MD) {
+    if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
         return core->md_vdp.active_height;
     }
     return core->vdp.active_height;
@@ -1099,7 +1130,7 @@ void yd_core_set_joypad(yd_core_t *core, int player, uint16_t buttons) {
     if (!core) {
         return;
     }
-    if (core->system == YD_SYSTEM_MD) {
+    if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
         yd_md_mmu_set_pad(&core->md_mmu, player, buttons);
     } else {
         yd_io_set_joypad(&core->io, player, (uint8_t)(buttons & 0xFFu));

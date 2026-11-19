@@ -254,7 +254,7 @@ void yd_md_mmu_set_region(yd_md_mmu_t *mmu, bool is_overseas, bool is_pal) {
     if (!mmu) {
         return;
     }
-    uint8_t ver = YD_MD_VER_NO_DISC;
+    uint8_t ver = mmu->cd.enabled ? 0x00u : YD_MD_VER_NO_DISC;
     if (is_overseas) {
         ver |= YD_MD_VER_OVERSEAS;
     }
@@ -293,6 +293,22 @@ void yd_md_mmu_set_sound_handlers(yd_md_mmu_t *mmu, const yd_md_sound_handlers_t
     }
 }
 
+void yd_md_mmu_set_cd_handlers(yd_md_mmu_t *mmu, const yd_md_cd_handlers_t *handlers) {
+    if (!mmu) {
+        return;
+    }
+    if (handlers) {
+        mmu->cd = *handlers;
+    } else {
+        memset(&mmu->cd, 0, sizeof(mmu->cd));
+    }
+    if (mmu->cd.enabled) {
+        mmu->version_reg &= (uint8_t)(0xFFu ^ YD_MD_VER_NO_DISC);
+    } else {
+        mmu->version_reg |= (uint8_t)YD_MD_VER_NO_DISC;
+    }
+}
+
 /* ==========================================================================
  * 8-Bit Memory Read / Write (24-Bit SEGA Genesis Address Map)
  * ========================================================================== */
@@ -305,8 +321,11 @@ uint8_t yd_md_mmu_read8(void *ctx, uint32_t addr) {
         return mmu->flat_ram[addr];
     }
 
-    /* 0x000000 - 0x3FFFFF: Cartridge ROM & Battery SRAM (0x200000 - 0x20FFFF) */
+    /* 0x000000 - 0x3FFFFF: Cartridge ROM & Battery SRAM (or SEGA CD BIOS / PRG-RAM / Word RAM) */
     if (addr < 0x400000u) {
+        if (mmu->cd.enabled && mmu->cd.main_read8) {
+            return mmu->cd.main_read8(mmu->cd.ctx, addr);
+        }
         if (addr >= 0x200000u && addr <= 0x20FFFFu) {
             if (mmu->sram_enabled || addr >= mmu->rom_size) {
                 return mmu->sram[addr & 0xFFFFu];
@@ -368,6 +387,11 @@ uint8_t yd_md_mmu_read8(void *ctx, uint32_t addr) {
         return mmu->z80_reset ? 0x01u : 0x00u;
     }
 
+    /* 0xA12000 - 0xA1202F: SEGA CD / Mega-CD Gate Array Registers */
+    if (mmu->cd.enabled && addr >= 0xA12000u && addr <= 0xA1202Fu && mmu->cd.gate_read8) {
+        return mmu->cd.gate_read8(mmu->cd.ctx, addr);
+    }
+
     /* 0xA130F1: SRAM Control Register */
     if (addr == 0xA130F1u) {
         return mmu->sram_reg;
@@ -420,8 +444,12 @@ void yd_md_mmu_write8(void *ctx, uint32_t addr, uint8_t val) {
         return;
     }
 
-    /* 0x000000 - 0x3FFFFF: Cartridge Space (SRAM writes at 0x200000 - 0x20FFFF) */
+    /* 0x000000 - 0x3FFFFF: Cartridge Space (SRAM writes at 0x200000 - 0x20FFFF or SEGA CD PRG/Word RAM) */
     if (addr < 0x400000u) {
+        if (mmu->cd.enabled && mmu->cd.main_write8) {
+            mmu->cd.main_write8(mmu->cd.ctx, addr, val);
+            return;
+        }
         if (addr >= 0x200000u && addr <= 0x20FFFFu) {
             if (!mmu->sram_write_protect && (mmu->sram_enabled || addr >= mmu->rom_size)) {
                 mmu->sram[addr & 0xFFFFu] = val;
@@ -497,6 +525,12 @@ void yd_md_mmu_write8(void *ctx, uint32_t addr, uint8_t val) {
         return;
     }
 
+    /* 0xA12000 - 0xA1202F: SEGA CD / Mega-CD Gate Array Registers */
+    if (mmu->cd.enabled && addr >= 0xA12000u && addr <= 0xA1202Fu && mmu->cd.gate_write8) {
+        mmu->cd.gate_write8(mmu->cd.ctx, addr, val);
+        return;
+    }
+
     /* 0xA130F0 - 0xA130FF: Cartridge SRAM Control (0xA130F1) */
     if (addr >= 0xA130F0u && addr <= 0xA130FFu) {
         if (addr == 0xA130F1u) {
@@ -564,9 +598,19 @@ uint16_t yd_md_mmu_read16(void *ctx, uint32_t addr) {
     }
 
     /* Fast path for Cartridge ROM when SRAM is not shadowing */
-    if (addr < 0x200000u && mmu->rom_data && (addr + 1u) < mmu->rom_size) {
+    if (!mmu->cd.enabled && addr < 0x200000u && mmu->rom_data && (addr + 1u) < mmu->rom_size) {
         return (uint16_t)(((uint16_t)mmu->rom_data[addr] << 8) |
                           (uint16_t)mmu->rom_data[addr + 1u]);
+    }
+
+    /* SEGA CD 16-bit Gate Array & Main Window fast path */
+    if (mmu->cd.enabled) {
+        if (addr < 0x400000u && mmu->cd.main_read16) {
+            return mmu->cd.main_read16(mmu->cd.ctx, addr);
+        }
+        if (addr >= 0xA12000u && addr <= 0xA1202Fu && mmu->cd.gate_read16) {
+            return mmu->cd.gate_read16(mmu->cd.ctx, addr);
+        }
     }
 
     /* VDP 16-bit native port read (0xC00000 - 0xC0001F) */
@@ -599,6 +643,18 @@ void yd_md_mmu_write16(void *ctx, uint32_t addr, uint16_t val) {
         mmu->work_ram[off]                  = (uint8_t)(val >> 8);
         mmu->work_ram[(uint16_t)(off + 1u)] = (uint8_t)(val & 0xFFu);
         return;
+    }
+
+    /* SEGA CD 16-bit Gate Array & Main Window fast path */
+    if (mmu->cd.enabled) {
+        if (addr < 0x400000u && mmu->cd.main_write16) {
+            mmu->cd.main_write16(mmu->cd.ctx, addr, val);
+            return;
+        }
+        if (addr >= 0xA12000u && addr <= 0xA1202Fu && mmu->cd.gate_write16) {
+            mmu->cd.gate_write16(mmu->cd.ctx, addr, val);
+            return;
+        }
     }
 
     /* VDP 16-bit native port write (0xC00000 - 0xC0001F) */

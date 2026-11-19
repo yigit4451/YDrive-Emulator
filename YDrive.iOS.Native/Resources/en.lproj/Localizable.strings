@@ -172,12 +172,13 @@
 "Vazgeç" = "Cancel";
 "Aç" = "Enable";
 "settings.experimental" = "Experimental";
-"settings.experimental_footer" = "Experimental features are under active development and may cause instability.";
+"settings.experimental_footer" = "Experimental features are under active development and may cause instability. SEGA CD (Experimental) requires a valid SEGA CD BIOS file.";
 "settings.experimental_core" = "Experimental Core (YD-Core)";
 "settings.emulation_core" = "Emulation Core";
 "settings.dma" = "Direct Memory Access (DMA)";
 "settings.audio_interpolation" = "Audio Interpolation (44.1 kHz)";
 "settings.force_6button" = "Force 6-Button Controller";
+"settings.sega_cd_experimental" = "SEGA CD (Experimental)";
 "settings.experimental_alert_title" = "Experimental Features";
 "settings.experimental_alert_message" = "Experimental features are under active development and may cause instability. Do you still want to enable them?";
 "settings.enable" = "Enable";

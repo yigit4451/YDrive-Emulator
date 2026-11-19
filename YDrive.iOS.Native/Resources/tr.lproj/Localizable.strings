@@ -172,12 +172,13 @@
 "Vazgeç" = "Vazgeç";
 "Aç" = "Aç";
 "settings.experimental" = "Deneysel";
-"settings.experimental_footer" = "Deneysel özellikler geliştirme aşamasındadır ve kararsızlıklara yol açabilir.";
+"settings.experimental_footer" = "Deneysel özellikler geliştirme aşamasındadır ve kararsızlıklara yol açabilir. SEGA CD (Deneysel) seçeneği geçerli bir SEGA CD BIOS dosyası gerektirir.";
 "settings.experimental_core" = "Deneysel Çekirdek (YD-Core)";
 "settings.emulation_core" = "Emülasyon Çekirdeği";
 "settings.dma" = "Doğrudan Bellek Erişimi (DMA)";
 "settings.audio_interpolation" = "Ses Enterpolasyonu (44.1 kHz)";
 "settings.force_6button" = "6-Buton Kontrolcü Zorla";
+"settings.sega_cd_experimental" = "SEGA CD (Deneysel)";
 "settings.experimental_alert_title" = "Deneysel Ayarlar";
 "settings.experimental_alert_message" = "Deneysel ayarlar henüz geliştirme aşamasındadır ve hatalar olabilir. Yine de deneysel ayarları açmak istiyor musunuz?";
 "settings.enable" = "Aç";

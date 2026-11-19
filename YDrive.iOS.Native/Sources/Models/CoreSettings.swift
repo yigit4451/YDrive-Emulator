@@ -63,12 +63,14 @@ struct CoreSettings: Sendable {
     static let fastMemoryKey         = "yd_fast_memory"
     static let audioInterpolationKey = "yd_audio_interpolation"
     static let forceSixButtonKey     = "yd_force_6button_pad"
+    static let segaCDExperimentalKey = "yd_sega_cd_experimental"
 
     let enableExperimentalCore: Bool
     let selectedCore: EmulationCoreType
     let fastMemory: Bool
     let audioInterpolation: Bool
     let forceSixButton: Bool
+    let segaCDExperimental: Bool
 
     /// Reads the current persistent core settings from `UserDefaults.standard`.
     static func current() -> CoreSettings {
@@ -79,13 +81,15 @@ struct CoreSettings: Sendable {
         let fastMem = defaults.object(forKey: fastMemoryKey) as? Bool ?? true
         let audioInterp = defaults.object(forKey: audioInterpolationKey) as? Bool ?? false
         let force6Btn = defaults.object(forKey: forceSixButtonKey) as? Bool ?? false
+        let segaCDExp = defaults.object(forKey: segaCDExperimentalKey) as? Bool ?? false
 
         return CoreSettings(
             enableExperimentalCore: expEnabled,
             selectedCore: activeCore,
             fastMemory: fastMem,
             audioInterpolation: audioInterp,
-            forceSixButton: force6Btn
+            forceSixButton: force6Btn,
+            segaCDExperimental: segaCDExp
         )
     }
 }

@@ -71,6 +71,19 @@ typedef struct yd_md_sound_handlers {
     void    (*psg_write)(void *ctx, uint8_t val);
 } yd_md_sound_handlers_t;
 
+typedef struct yd_md_cd_handlers {
+    bool     enabled;
+    void    *ctx;
+    uint8_t  (*main_read8)(void *ctx, uint32_t addr);
+    uint16_t (*main_read16)(void *ctx, uint32_t addr);
+    void     (*main_write8)(void *ctx, uint32_t addr, uint8_t val);
+    void     (*main_write16)(void *ctx, uint32_t addr, uint16_t val);
+    uint8_t  (*gate_read8)(void *ctx, uint32_t addr);
+    uint16_t (*gate_read16)(void *ctx, uint32_t addr);
+    void     (*gate_write8)(void *ctx, uint32_t addr, uint8_t val);
+    void     (*gate_write16)(void *ctx, uint32_t addr, uint16_t val);
+} yd_md_cd_handlers_t;
+
 /* ==========================================================================
  * SEGA Genesis / Mega Drive MMU State Structure
  * ========================================================================== */
@@ -120,9 +133,10 @@ typedef struct yd_md_mmu {
     bool     last_address_error_write;
     m68k_cpu_t *bound_cpu;        /* Optional pointer to M68K CPU for auto-trap */
 
-    /* Optional VDP & Sound Bus Handlers (0xC00000 - 0xC0001F, 0xA04000) */
+    /* Optional VDP, Sound & SEGA CD Gate Array Bus Handlers */
     yd_md_vdp_handlers_t   vdp;
     yd_md_sound_handlers_t sound;
+    yd_md_cd_handlers_t    cd;
     uint16_t               vdp_status_stub; /* Default VDP status (0x3400) when VDP unattached */
 
     /* 16 MB Flat Memory Mode (for standalone M68K CPU test suites) */
@@ -155,6 +169,7 @@ void yd_md_mmu_step_pad_timeout(yd_md_mmu_t *mmu);
 
 void yd_md_mmu_set_vdp_handlers(yd_md_mmu_t *mmu, const yd_md_vdp_handlers_t *handlers);
 void yd_md_mmu_set_sound_handlers(yd_md_mmu_t *mmu, const yd_md_sound_handlers_t *handlers);
+void yd_md_mmu_set_cd_handlers(yd_md_mmu_t *mmu, const yd_md_cd_handlers_t *handlers);
 
 /* M68K Big-Endian 24-bit Bus Operations */
 uint8_t  yd_md_mmu_read8(void *ctx, uint32_t addr);

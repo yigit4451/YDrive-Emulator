@@ -172,12 +172,13 @@
 "Vazgeç" = "キャンセル";
 "Aç" = "有効にする";
 "settings.experimental" = "実験的機能";
-"settings.experimental_footer" = "実験的機能は開発中であり、不安定になる可能性があります。";
+"settings.experimental_footer" = "実験的機能は開発中であり、不安定になる可能性があります。SEGA CD (実験的) には有効なSEGA CD BIOSファイルが必要です。";
 "settings.experimental_core" = "実験的コア (YD-Core)";
 "settings.emulation_core" = "エミュレーションコア";
 "settings.dma" = "ダイレクトメモリアクセス (DMA)";
 "settings.audio_interpolation" = "音声補間 (44.1 kHz)";
 "settings.force_6button" = "6ボタンコントローラーを強制";
+"settings.sega_cd_experimental" = "SEGA CD (実験的)";
 "settings.experimental_alert_title" = "実験的機能";
 "settings.experimental_alert_message" = "実験的機能は開発中であり、問題が発生する可能性があります。有効にしますか？";
 "settings.enable" = "有効にする";

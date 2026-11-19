@@ -13,6 +13,7 @@
 #include "md_mmu.h"
 #include "md_vdp.h"
 #include "ym2612.h"
+#include "md_cd.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -54,7 +55,8 @@ extern "C" {
 typedef enum yd_system_type {
     YD_SYSTEM_SMS = 0,      /* SEGA Master System / Mark III */
     YD_SYSTEM_GG  = 1,      /* SEGA Game Gear                */
-    YD_SYSTEM_MD  = 2       /* SEGA Genesis / Mega Drive     */
+    YD_SYSTEM_MD  = 2,      /* SEGA Genesis / Mega Drive     */
+    YD_SYSTEM_MCD = 3       /* SEGA CD / Mega-CD (Phase 1)   */
 } yd_system_type_t;
 
 typedef enum yd_region {
@@ -73,11 +75,12 @@ typedef struct yd_core {
     yd_psg_t         psg;
     yd_io_t          io;
 
-    /* 16/32-bit SEGA Genesis / Mega Drive Subsystem */
+    /* 16/32-bit SEGA Genesis / Mega Drive & SEGA CD Subsystem */
     m68k_cpu_t       md_cpu;
     yd_md_mmu_t      md_mmu;
     yd_md_vdp_t      md_vdp;
     yd_ym2612_t      ym2612;
+    yd_md_cd_t       md_cd;
 
     yd_system_type_t system;
     yd_region_t      region;

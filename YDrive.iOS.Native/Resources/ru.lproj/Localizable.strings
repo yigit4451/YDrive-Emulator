@@ -172,12 +172,13 @@
 "Vazgeç" = "Отмена";
 "Aç" = "Включить";
 "settings.experimental" = "Экспериментальные";
-"settings.experimental_footer" = "Экспериментальные функции находятся в активной разработке и могут работать нестабильно.";
+"settings.experimental_footer" = "Экспериментальные функции находятся в активной разработке и могут работать нестабильно. Для SEGA CD (Экспериментально) требуется файл BIOS SEGA CD.";
 "settings.experimental_core" = "Экспериментальное ядро (YD-Core)";
 "settings.emulation_core" = "Ядро эмуляции";
 "settings.dma" = "Прямой доступ к памяти (DMA)";
 "settings.audio_interpolation" = "Интерполяция звука (44.1 кГц)";
 "settings.force_6button" = "Принудительно 6-кнопочный геймпад";
+"settings.sega_cd_experimental" = "SEGA CD (Экспериментально)";
 "settings.experimental_alert_title" = "Экспериментальные функции";
 "settings.experimental_alert_message" = "Экспериментальные функции находятся в разработке и могут содержать ошибки. Всё равно включить?";
 "settings.enable" = "Включить";
