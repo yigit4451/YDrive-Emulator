@@ -218,3 +218,9 @@
 
 // Library Deletion (v1.0.3)
 "library.delete_confirm_named" = "Bu ROM'u silmek istediğinize emin misiniz? \"%@\"";
+
+// Library Navigation & Continue Playing
+"library.continue_playing" = "Oynamaya Devam Et";
+"library.auto_save" = "Otomatik Kayıt";
+"library.console.all" = "Tümü";
+"library.console.empty" = "Henüz %@ oyunu yok";

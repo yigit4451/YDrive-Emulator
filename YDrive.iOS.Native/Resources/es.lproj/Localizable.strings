@@ -218,3 +218,9 @@
 
 // Library Deletion (v1.0.3)
 "library.delete_confirm_named" = "¿Estás seguro de que deseas eliminar \"%@\"?";
+
+// Library Navigation & Continue Playing
+"library.continue_playing" = "Seguir jugando";
+"library.auto_save" = "Autoguardado";
+"library.console.all" = "Todos";
+"library.console.empty" = "Aún no hay juegos de %@";

@@ -33,8 +33,11 @@ struct GameCardView: View {
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(.primary)
                 .lineLimit(2)
+                .multilineTextAlignment(.leading)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 6)
+
+            Spacer(minLength: 0)
 
             // ── Console badge ──
             HStack(spacing: 5) {
@@ -51,10 +54,8 @@ struct GameCardView: View {
             .clipShape(Capsule())
             .padding(.horizontal, 12)
             .padding(.bottom, 12)
-
-            Spacer(minLength: 0)
         }
-        .frame(minHeight: 235, alignment: .top)
+        .frame(minHeight: 235, maxHeight: .infinity, alignment: .top)
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))

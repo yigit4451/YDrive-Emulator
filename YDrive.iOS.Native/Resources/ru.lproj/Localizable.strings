@@ -218,3 +218,9 @@
 
 // Library Deletion (v1.0.3)
 "library.delete_confirm_named" = "Вы уверены, что хотите удалить «%@»?";
+
+// Library Navigation & Continue Playing
+"library.continue_playing" = "Продолжить игру";
+"library.auto_save" = "Автосохранение";
+"library.console.all" = "Все";
+"library.console.empty" = "Игр %@ пока нет";

@@ -218,3 +218,9 @@
 
 // Library Deletion (v1.0.3)
 "library.delete_confirm_named" = "\"%@\" を本当に削除しますか？";
+
+// Library Navigation & Continue Playing
+"library.continue_playing" = "続きからプレイ";
+"library.auto_save" = "オートセーブ";
+"library.console.all" = "すべて";
+"library.console.empty" = "%@のゲームはまだありません";
