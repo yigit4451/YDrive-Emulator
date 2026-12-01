@@ -73,11 +73,12 @@ private struct ContinuePlayingItem: Identifiable, Hashable {
 }
 
 private struct DockLiquidGlassCapsuleModifier: ViewModifier {
+    @ViewBuilder
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .glassEffect(.regular.interactive(), in: Capsule())
         } else {
             fallbackContent(content)
         }
@@ -105,11 +106,12 @@ private struct DockLiquidGlassCapsuleModifier: ViewModifier {
 }
 
 private struct DockLiquidGlassCircleModifier: ViewModifier {
+    @ViewBuilder
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content
-                .glassEffect(.regular.interactive(), in: .circle)
+                .glassEffect(.regular.interactive(), in: Circle())
         } else {
             fallbackContent(content)
         }
