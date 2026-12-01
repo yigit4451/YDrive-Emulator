@@ -234,22 +234,6 @@ struct GameLibraryView: View {
 
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                viewMode = (viewMode == "grid") ? "list" : "grid"
-                            }
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        } label: {
-                            Image(systemName: viewMode == "grid" ? "list.bullet" : "square.grid.2x2")
-                                .font(.title3.weight(.medium))
-                        }
-                        .tint(Color.accentColor)
-                        .accessibilityLabel(viewMode == "grid" ? Text(NSLocalizedString("library.list_view", comment: "")) : Text(NSLocalizedString("library.grid_view", comment: "")))
-                    }
-
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
                             viewModel.isFilePickerPresented = true
                         } label: {
                             Image(systemName: "plus")
@@ -610,10 +594,23 @@ struct GameLibraryView: View {
                     removal: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity)
                 ))
             } else {
-                // Leading balance spacer to keep the console dots capsule mathematically centered
-                Color.clear
-                    .frame(width: 46, height: 46)
-                    .allowsHitTesting(false)
+                // Leading: Circular Liquid Glass Grid/List view toggle button
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        viewMode = (viewMode == "grid") ? "list" : "grid"
+                    }
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } label: {
+                    Image(systemName: viewMode == "grid" ? "list.bullet" : "square.grid.2x2")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 46, height: 46)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .modifier(DockLiquidGlassCircleModifier())
+                .accessibilityLabel(viewMode == "grid" ? Text(NSLocalizedString("library.list_view", comment: "")) : Text(NSLocalizedString("library.grid_view", comment: "")))
+                .transition(.scale(scale: 0.85).combined(with: .opacity))
 
                 Spacer(minLength: 0)
 
