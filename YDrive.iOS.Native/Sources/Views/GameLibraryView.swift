@@ -151,6 +151,35 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
     }
 }
 
+private struct LibraryScrollOffsetPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+private struct LibraryScrollOffsetTrackerModifier: ViewModifier {
+    let onChange: (CGFloat) -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: CGFloat.self) { geo in
+                    max(0, geo.contentOffset.y + geo.contentInsets.top)
+                } action: { _, newOffset in
+                    onChange(newOffset)
+                }
+        } else {
+            content
+                .coordinateSpace(name: "libraryScrollSpace")
+                .onPreferenceChange(LibraryScrollOffsetPreferenceKey.self) { offset in
+                    onChange(max(0, offset))
+                }
+        }
+    }
+}
+
 struct GameLibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var envColorScheme
@@ -166,6 +195,7 @@ struct GameLibraryView: View {
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
     @State private var saveStates: [ContinuePlayingItem] = []
+    @State private var scrolledConsoles: Set<LibraryConsoleTab> = []
 
     @State private var showingRenameAlert = false
     @State private var renameTarget: GameItem?
@@ -411,6 +441,54 @@ struct GameLibraryView: View {
         .preferredColorScheme(colorScheme)
     }
 
+    private var isTopBarScrolled: Bool {
+        scrolledConsoles.contains(selectedConsole)
+    }
+
+    private func updateScrollState(for console: LibraryConsoleTab, offset: CGFloat) {
+        let shouldShow = offset > 8
+        let isCurrentlyShown = scrolledConsoles.contains(console)
+        guard shouldShow != isCurrentlyShown else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            if shouldShow {
+                scrolledConsoles.insert(console)
+            } else {
+                scrolledConsoles.remove(console)
+            }
+        }
+    }
+
+    private func topScrollEdgeScrim(height: CGFloat) -> some View {
+        ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .mask(
+                    LinearGradient(
+                        colors: [Color.black, Color.black.opacity(0.75), Color.clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+
+            LinearGradient(
+                colors: [
+                    Color(UIColor.systemBackground).opacity(0.92),
+                    Color(UIColor.systemBackground).opacity(0.55),
+                    Color(UIColor.systemBackground).opacity(0.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .shadow(color: Color.black.opacity(0.22), radius: 8, x: 0, y: 4)
+        .opacity(isTopBarScrolled ? 1 : 0)
+        .animation(.easeInOut(duration: 0.2), value: isTopBarScrolled)
+        .allowsHitTesting(false)
+        .ignoresSafeArea(edges: .top)
+    }
+
     @ViewBuilder
     private var mainContent: some View {
         Group {
@@ -430,6 +508,9 @@ struct GameLibraryView: View {
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
                     .ignoresSafeArea(edges: [.top, .bottom])
+                    .overlay(alignment: .top) {
+                        topScrollEdgeScrim(height: topInset + 18)
+                    }
                 }
             }
         }
@@ -468,6 +549,17 @@ struct GameLibraryView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if #unavailable(iOS 18.0) {
+                        GeometryReader { geo in
+                            Color.clear
+                                .preference(
+                                    key: LibraryScrollOffsetPreferenceKey.self,
+                                    value: -geo.frame(in: .named("libraryScrollSpace")).minY
+                                )
+                        }
+                        .frame(height: 0)
+                    }
+
                     if !pageSaveStates.isEmpty {
                         continuePlayingSection(items: pageSaveStates)
                     }
@@ -481,6 +573,9 @@ struct GameLibraryView: View {
                 .padding(.top, topInset + 10)
                 .padding(.bottom, bottomInset + 72)
             }
+            .modifier(LibraryScrollOffsetTrackerModifier { offset in
+                updateScrollState(for: console, offset: offset)
+            })
         }
     }
 
