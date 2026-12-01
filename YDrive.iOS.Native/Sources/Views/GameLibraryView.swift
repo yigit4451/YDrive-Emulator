@@ -72,13 +72,26 @@ private struct ContinuePlayingItem: Identifiable, Hashable {
     let thumbnailPath: String?
 }
 
+private struct GameLaunchRequest: Identifiable, Equatable {
+    let id = UUID()
+    let game: GameItem
+    let initialSaveSlot: Int?
+}
+
 private struct DockLiquidGlassCapsuleModifier: ViewModifier {
+    var interactive: Bool = true
+
     @ViewBuilder
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            content
-                .glassEffect(.regular.interactive(), in: Capsule())
+            if interactive {
+                content
+                    .glassEffect(.regular.interactive(), in: Capsule())
+            } else {
+                content
+                    .glassEffect(.regular, in: Capsule())
+            }
         } else {
             fallbackContent(content)
         }
@@ -159,7 +172,7 @@ struct GameLibraryView: View {
     @State private var renameText = ""
     @State private var showingDeleteAlert = false
     @State private var gameToDelete: GameItem?
-    @State private var playingGame: GameItem?
+    @State private var launchRequest: GameLaunchRequest?
     @State private var showingDetailsForGame: GameItem?
     @State private var showingSettings = false
     
@@ -284,10 +297,14 @@ struct GameLibraryView: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: shareManager.isArchiving)
-                .fullScreenCover(item: $playingGame) { game in
-                    EmulatorView(game: game, viewModel: viewModel)
-                        .defersSystemGestures(on: .all)
-                        .preferredColorScheme(colorScheme)
+                .fullScreenCover(item: $launchRequest) { request in
+                    EmulatorView(
+                        game: request.game,
+                        viewModel: viewModel,
+                        initialSaveSlot: request.initialSaveSlot
+                    )
+                    .defersSystemGestures(on: .all)
+                    .preferredColorScheme(colorScheme)
                 }
                 .sheet(item: $showingDetailsForGame) { game in
                     GameDetailView(initialGame: game, viewModel: viewModel)
@@ -331,7 +348,7 @@ struct GameLibraryView: View {
                 .onChange(of: quickActionManager.targetGameFileName) { _, fileName in
                     guard let fileName, !fileName.isEmpty else { return }
                     if let game = viewModel.games.first(where: { $0.fileName == fileName }) {
-                        playingGame = game
+                        launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
                         lastPlayedFileName = game.fileName
                     }
                     quickActionManager.targetGameFileName = nil
@@ -342,11 +359,11 @@ struct GameLibraryView: View {
                         quickActionManager.shouldOpenAddRom = false
                     }
                 }
-                .onChange(of: playingGame) { _, newGame in
-                    if let newGame {
+                .onChange(of: launchRequest) { _, newRequest in
+                    if let newRequest {
                         isSearchFocused = false
-                        lastPlayedFileName = newGame.fileName
-                        quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: newGame.fileName)
+                        lastPlayedFileName = newRequest.game.fileName
+                        quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: newRequest.game.fileName)
                     } else {
                         refreshSaveStates()
                     }
@@ -374,7 +391,7 @@ struct GameLibraryView: View {
                     // Check if a shortcut was queued before view mounted
                     if let target = quickActionManager.targetGameFileName,
                        let game = viewModel.games.first(where: { $0.fileName == target }) {
-                        playingGame = game
+                        launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
                         lastPlayedFileName = game.fileName
                         quickActionManager.targetGameFileName = nil
                     } else if quickActionManager.shouldOpenAddRom {
@@ -448,6 +465,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
+                .padding(.top, 16)
                 .padding(.bottom, 92)
             }
         }
@@ -465,7 +483,7 @@ struct GameLibraryView: View {
                 LazyHStack(spacing: 12) {
                     ForEach(items) { item in
                         Button {
-                            playingGame = item.game
+                            launchRequest = GameLaunchRequest(game: item.game, initialSaveSlot: item.slot)
                         } label: {
                             continuePlayingCard(for: item)
                         }
@@ -480,7 +498,7 @@ struct GameLibraryView: View {
                 .padding(.vertical, 2)
             }
         }
-        .padding(.top, 10)
+        .padding(.top, 8)
         .padding(.bottom, 4)
     }
 
@@ -569,11 +587,15 @@ struct GameLibraryView: View {
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .focused($isSearchFocused)
+                    .onSubmit {
+                        isSearchFocused = false
+                    }
 
                     Button {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-                            viewModel.searchText = ""
-                            isSearchFocused = false
+                        viewModel.searchText = ""
+                        isSearchFocused = false
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
                             isSearchExpanded = false
                         }
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -581,14 +603,17 @@ struct GameLibraryView: View {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 19, weight: .medium))
                             .foregroundStyle(.secondary)
+                            .frame(width: 36, height: 36)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(LocalizationHelper.string("close", default: "Close"))
                 }
-                .padding(.horizontal, 16)
+                .padding(.leading, 16)
+                .padding(.trailing, 6)
                 .frame(height: 46)
                 .frame(maxWidth: .infinity)
-                .modifier(DockLiquidGlassCapsuleModifier())
+                .modifier(DockLiquidGlassCapsuleModifier(interactive: false))
                 .transition(.asymmetric(
                     insertion: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity),
                     removal: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity)
@@ -858,7 +883,7 @@ struct GameLibraryView: View {
         LazyVGrid(columns: columns, spacing: 16) {
             ForEach(games) { game in
                 Button {
-                    playingGame = game
+                    launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
                 } label: {
                     GameCardView(game: game)
                 }
@@ -878,7 +903,7 @@ struct GameLibraryView: View {
         LazyVStack(spacing: 10) {
             ForEach(games) { game in
                 Button {
-                    playingGame = game
+                    launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
                 } label: {
                     gameRow(for: game)
                 }
@@ -972,7 +997,7 @@ struct GameLibraryView: View {
     @ViewBuilder
     private func contextMenuContent(for game: GameItem) -> some View {
         Button {
-            playingGame = game
+            launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
         } label: {
             Label(NSLocalizedString("play", comment: ""), systemImage: "play.fill")
         }

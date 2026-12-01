@@ -166,11 +166,22 @@ final class LibretroEmulatorEngine: ObservableObject {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    /// Load ROM and start emulation.
+    /// Load ROM (and optional save state) and start emulation.
     ///
-    /// - Parameter romPath: Full filesystem path to the ROM file.
-    func start(romPath: String) {
-        guard !isRunning, !isStarting else { return }
+    /// - Parameters:
+    ///   - romPath: Full filesystem path to the ROM file.
+    ///   - initialSaveSlot: Optional save slot to restore immediately after ROM load (e.g. from "Continue Playing").
+    ///   - onReady: Optional MainActor callback invoked once loading succeeds or fails.
+    func start(
+        romPath: String,
+        initialSaveSlot: Int? = nil,
+        onReady: (@MainActor @Sendable (Bool) -> Void)? = nil
+    ) {
+        if isRunning {
+            onReady?(true)
+            return
+        }
+        guard !isStarting else { return }
         isStarting = true
         sessionID += 1
         let session = sessionID
@@ -194,8 +205,27 @@ final class LibretroEmulatorEngine: ObservableObject {
         bridge.audioInterpolationEnabled  = settings.audioInterpolation
         bridge.forceSixButtonPad          = settings.forceSixButton
         bridge.segaCDExperimentalEnabled  = settings.segaCDExperimental
+        bridge.isPaused                   = false
 
-        log.info("[ENGINE] start() — ROM: \(romPath, privacy: .public), Core: \(settings.selectedCore.rawValue, privacy: .public)")
+        // Resolve optional save state file path before entering background queue
+        var resolvedSaveURL: URL? = nil
+        if let slot = initialSaveSlot {
+            let primaryURL = saveStateURL(for: romPath, slot: slot)
+            if FileManager.default.fileExists(atPath: primaryURL.path) {
+                resolvedSaveURL = primaryURL
+            } else if effectiveCore == .picodrive,
+                      let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                let legacyURL = docs
+                    .appendingPathComponent("Saves")
+                    .appendingPathComponent("\(romPath.replacingOccurrences(of: "/", with: "_"))_slot\(slot).state")
+                if FileManager.default.fileExists(atPath: legacyURL.path) {
+                    resolvedSaveURL = legacyURL
+                }
+            }
+        }
+        let initialSaveURL = resolvedSaveURL
+
+        log.info("[ENGINE] start() — ROM: \(romPath, privacy: .public), Core: \(settings.selectedCore.rawValue, privacy: .public), initialSlot: \(initialSaveSlot ?? -1)")
 
         // Wire up video callback before loadGame
         let hub = self.videoHub
@@ -254,6 +284,21 @@ final class LibretroEmulatorEngine: ObservableObject {
             let finalError = errorMessage
 
             if ok {
+                // Step one initial frame so core memory/VDP are initialized before restoring state or displaying
+                bridgeRef.runFrame()
+
+                if let saveURL = initialSaveURL {
+                    if let data = try? Data(contentsOf: saveURL) {
+                        let restored = bridgeRef.loadState(data)
+                        log.info("[ENGINE] Initial save state restore (\(saveURL.lastPathComponent, privacy: .public)): \(restored)")
+                        if restored {
+                            bridgeRef.runFrame()
+                        }
+                    } else {
+                        log.error("[ENGINE] Failed to read initial save state at: \(saveURL.path, privacy: .public)")
+                    }
+                }
+
                 let w = Int(bridgeRef.videoWidth)
                 let h = Int(bridgeRef.videoHeight)
                 let ar = bridgeRef.aspectRatio
@@ -266,9 +311,12 @@ final class LibretroEmulatorEngine: ObservableObject {
                     // stop() was called while the core was still loading: tear it down again.
                     guard self.sessionID == session else {
                         queue.async { @Sendable in bridgeRef.unload() }
+                        onReady?(false)
                         return
                     }
                     self.isStarting = false
+                    self.isPaused   = false
+                    bridgeRef.isPaused = false
                     self.videoWidth  = w
                     self.videoHeight = h
                     self.aspectRatio = ar
@@ -282,15 +330,20 @@ final class LibretroEmulatorEngine: ObservableObject {
                         self.audioEngine.start(sampleRate: bridgeRef.audioSampleRate)
                     }
                     self.startFrameTimer(on: queue, bridge: bridgeRef)
+                    onReady?(true)
                 }
             } else {
                 log.error("[ENGINE] Failed to load game: \(finalError, privacy: .public)")
                 
                 Task { @MainActor [weak self, finalError] in
-                    guard let self, self.sessionID == session else { return }
+                    guard let self, self.sessionID == session else {
+                        onReady?(false)
+                        return
+                    }
                     self.isStarting = false
                     self.errorMessage = finalError
                     self.coreAvailable = false
+                    onReady?(false)
                 }
             }
         }

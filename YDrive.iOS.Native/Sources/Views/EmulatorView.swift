@@ -8,12 +8,14 @@ private let emulatorLog = Logger(subsystem: "com.yigit.ydrive", category: "Emula
 struct EmulatorView: View {
     let game: GameItem
     @ObservedObject var viewModel: GameLibraryViewModel
+    var initialSaveSlot: Int? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var showingGameDetail = false
     @State private var isControllerConnected = false
     @State private var controllerObservers: [NSObjectProtocol] = []
     @StateObject private var engine = LibretroEmulatorEngine()
+    @State private var isLoading = true
     @State private var isTopBarVisible = false
     @State private var isSaveManagerPresented = false
     @State private var showingBiosAlert = false
@@ -70,7 +72,7 @@ struct EmulatorView: View {
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 32)
                         }
-                    } else {
+                    } else if isLoading {
                         ProgressView().tint(.white)
                     }
 
@@ -138,112 +140,137 @@ struct EmulatorView: View {
                     }
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     if verticalSizeClass == .regular {
-                        // Portrait: Minimal icons
-                        HStack(spacing: 16) {
-                            Button { engine.setPaused(!engine.isPaused) } label: { Image(systemName: engine.isPaused ? "play.fill" : "pause.fill") }
-                            Button { withAnimation { isTopBarVisible = false } } label: { Image(systemName: "chevron.up") }
-                            Button(role: .destructive) {
-                                engine.setPaused(true)
-                                showingExitConfirmation = true
-                            } label: {
-                                Image(systemName: "xmark").foregroundStyle(.red)
-                            }
-                            
-                            Menu {
-                                Button {
-                                    engine.setPaused(true)
-                                    showingRestartConfirmation = true
-                                } label: {
-                                    Label {
-                                        Text(NSLocalizedString("emulator.reset", comment: ""))
-                                            .font(.body.weight(.bold))
-                                            .foregroundStyle(.white)
-                                    } icon: {
-                                        Image(uiImage: whiteMenuIcon("arrow.counterclockwise"))
-                                    }
-                                }
-                                Button {
-                                    engine.setPaused(true)
-                                    isSaveManagerPresented = true
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        isTopBarVisible = false
-                                    }
-                                } label: {
-                                    Label {
-                                        Text(NSLocalizedString("emulator.save_state", comment: ""))
-                                            .font(.body.weight(.bold))
-                                            .foregroundStyle(.white)
-                                    } icon: {
-                                        Image(uiImage: whiteMenuIcon("tray.and.arrow.down.fill"))
-                                    }
-                                }
-                                Button {
-                                    takeScreenshot()
-                                } label: {
-                                    Label {
-                                        Text(NSLocalizedString("emulator.screenshot", comment: ""))
-                                            .font(.body.weight(.bold))
-                                            .foregroundStyle(.white)
-                                    } icon: {
-                                        Image(uiImage: whiteMenuIcon("camera.fill"))
-                                    }
-                                }
-                                Button(role: .destructive) {
-                                    engine.setPaused(true)
-                                    showingExitConfirmation = true
-                                } label: {
-                                    Label {
-                                        Text(LocalizationHelper.string("emulator.exit", default: "Exit Game"))
-                                            .font(.body.weight(.bold))
-                                            .foregroundStyle(.red)
-                                    } icon: {
-                                        Image(uiImage: whiteMenuIcon("xmark.circle"))
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: "ellipsis.circle")
-                                    .foregroundStyle(.white)
-                            }
-                            .tint(.white)
-                            .foregroundStyle(.white)
-                            .environment(\.colorScheme, .dark)
+                        // Portrait: Minimal icons grouped cleanly inside a single capsule
+                        Button {
+                            engine.setPaused(!engine.isPaused)
+                        } label: {
+                            Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
                         }
-                        .font(.title3)
                         .tint(.white)
-                        .foregroundStyle(.white)
-                        .fixedSize()
-                    } else {
-                        // Landscape: All icons
-                        HStack(spacing: 16) {
-                            Button { engine.setPaused(!engine.isPaused) } label: { Image(systemName: engine.isPaused ? "play.fill" : "pause.fill") }
+
+                        Button {
+                            withAnimation { isTopBarVisible = false }
+                        } label: {
+                            Image(systemName: "chevron.up")
+                        }
+                        .tint(.white)
+
+                        Button(role: .destructive) {
+                            engine.setPaused(true)
+                            showingExitConfirmation = true
+                        } label: {
+                            Image(systemName: "xmark")
+                                .foregroundStyle(.red)
+                        }
+
+                        Menu {
+                            Button {
+                                engine.setPaused(true)
+                                showingRestartConfirmation = true
+                            } label: {
+                                Label {
+                                    Text(NSLocalizedString("emulator.reset", comment: ""))
+                                        .font(.body.weight(.bold))
+                                        .foregroundStyle(.white)
+                                } icon: {
+                                    Image(uiImage: whiteMenuIcon("arrow.counterclockwise"))
+                                }
+                            }
                             Button {
                                 engine.setPaused(true)
                                 isSaveManagerPresented = true
                                 withAnimation(.easeInOut(duration: 0.2)) {
                                     isTopBarVisible = false
                                 }
-                            } label: { Image(systemName: "tray.and.arrow.down") }
-                            Button { takeScreenshot() } label: { Image(systemName: "camera.fill") }
-                            Button {
-                                engine.setPaused(true)
-                                showingRestartConfirmation = true
                             } label: {
-                                Image(systemName: "arrow.counterclockwise")
+                                Label {
+                                    Text(NSLocalizedString("emulator.save_state", comment: ""))
+                                        .font(.body.weight(.bold))
+                                        .foregroundStyle(.white)
+                                } icon: {
+                                    Image(uiImage: whiteMenuIcon("tray.and.arrow.down.fill"))
+                                }
                             }
-                            Button { withAnimation { isTopBarVisible = false } } label: { Image(systemName: "chevron.up") }
+                            Button {
+                                takeScreenshot()
+                            } label: {
+                                Label {
+                                    Text(NSLocalizedString("emulator.screenshot", comment: ""))
+                                        .font(.body.weight(.bold))
+                                        .foregroundStyle(.white)
+                                } icon: {
+                                    Image(uiImage: whiteMenuIcon("camera.fill"))
+                                }
+                            }
                             Button(role: .destructive) {
                                 engine.setPaused(true)
                                 showingExitConfirmation = true
                             } label: {
-                                Image(systemName: "xmark").foregroundStyle(.red)
+                                Label {
+                                    Text(LocalizationHelper.string("emulator.exit", default: "Exit Game"))
+                                        .font(.body.weight(.bold))
+                                        .foregroundStyle(.red)
+                                } icon: {
+                                    Image(uiImage: whiteMenuIcon("xmark.circle"))
+                                }
                             }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .foregroundStyle(.white)
                         }
-                        .font(.title3)
                         .tint(.white)
-                        .foregroundStyle(.white)
-                        .fixedSize()
+                        .environment(\.colorScheme, .dark)
+                    } else {
+                        // Landscape: All icons
+                        Button {
+                            engine.setPaused(!engine.isPaused)
+                        } label: {
+                            Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
+                        }
+                        .tint(.white)
+
+                        Button {
+                            engine.setPaused(true)
+                            isSaveManagerPresented = true
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                isTopBarVisible = false
+                            }
+                        } label: {
+                            Image(systemName: "tray.and.arrow.down")
+                        }
+                        .tint(.white)
+
+                        Button {
+                            takeScreenshot()
+                        } label: {
+                            Image(systemName: "camera.fill")
+                        }
+                        .tint(.white)
+
+                        Button {
+                            engine.setPaused(true)
+                            showingRestartConfirmation = true
+                        } label: {
+                            Image(systemName: "arrow.counterclockwise")
+                        }
+                        .tint(.white)
+
+                        Button {
+                            withAnimation { isTopBarVisible = false }
+                        } label: {
+                            Image(systemName: "chevron.up")
+                        }
+                        .tint(.white)
+
+                        Button(role: .destructive) {
+                            engine.setPaused(true)
+                            showingExitConfirmation = true
+                        } label: {
+                            Image(systemName: "xmark")
+                                .foregroundStyle(.red)
+                        }
                     }
                 }
             }
@@ -299,10 +326,15 @@ struct EmulatorView: View {
                 engine.setPaused(false)
             }
         }
-        .onAppear {
+        .task(id: game.id) {
             engine.isAudioEnabled = audioEnabled
             observeControllers()
             startEmulator()
+        }
+        .onChange(of: engine.coreAvailable) { _, available in
+            if available {
+                isLoading = false
+            }
         }
         .onChange(of: audioEnabled) { newValue in
             engine.isAudioEnabled = newValue
@@ -523,13 +555,17 @@ struct EmulatorView: View {
     // ── ROM path resolution ───────────────────────────────────────────────────
     private func startEmulator() {
         if game.consoleName == "SEGA CD" && !BiosManager.shared.hasAnySegaCDBios() {
+            isLoading = false
             showingBiosAlert = true
             return
         }
+        isLoading = true
         let romPath = resolveRomPath(for: game.fileName)
-        emulatorLog.info("[VIEW] Starting emulator for: \(game.title, privacy: .public)")
+        emulatorLog.info("[VIEW] Starting emulator for: \(game.title, privacy: .public), initialSlot: \(initialSaveSlot ?? -1)")
         emulatorLog.info("[VIEW] ROM path: \(romPath, privacy: .public)")
-        engine.start(romPath: romPath)
+        engine.start(romPath: romPath, initialSaveSlot: initialSaveSlot) { _ in
+            isLoading = false
+        }
     }
 
     private func resolveRomPath(for fileName: String) -> String {
