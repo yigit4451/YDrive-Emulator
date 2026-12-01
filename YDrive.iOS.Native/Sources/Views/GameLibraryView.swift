@@ -37,6 +37,19 @@ private enum LibraryConsoleTab: String, Hashable, Identifiable {
         }
     }
 
+    var shortTitle: String {
+        switch self {
+        case .all:
+            return LocalizationHelper.string("library.console.all", default: "All")
+        case .genesis:
+            return "Genesis"
+        case .masterSystem:
+            return "Master System"
+        case .segaCD:
+            return "SEGA CD"
+        }
+    }
+
     var consoleFilterName: String? {
         switch self {
         case .all:
@@ -59,8 +72,73 @@ private struct ContinuePlayingItem: Identifiable, Hashable {
     let thumbnailPath: String?
 }
 
+private struct DockLiquidGlassCapsuleModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            fallbackContent(content)
+        }
+        #else
+        fallbackContent(content)
+        #endif
+    }
+
+    private func fallbackContent(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.45), Color.white.opacity(0.08), Color.clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 5)
+    }
+}
+
+private struct DockLiquidGlassCircleModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            fallbackContent(content)
+        }
+        #else
+        fallbackContent(content)
+        #endif
+    }
+
+    private func fallbackContent(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(
+                Circle()
+                    .stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.45), Color.white.opacity(0.08), Color.clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 5)
+    }
+}
+
 struct GameLibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var envColorScheme
     @StateObject private var viewModel = GameLibraryViewModel()
     @ObservedObject private var quickActionManager = QuickActionManager.shared
 
@@ -72,7 +150,6 @@ struct GameLibraryView: View {
     @State private var selectedConsole: LibraryConsoleTab = .all
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
-    @Namespace private var consoleBarNamespace
     @State private var saveStates: [ContinuePlayingItem] = []
 
     @State private var showingRenameAlert = false
@@ -456,12 +533,13 @@ struct GameLibraryView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.9)
             }
 
             Spacer(minLength: 0)
         }
         .padding(10)
-        .frame(width: 224, alignment: .leading)
+        .frame(width: 244, alignment: .leading)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.08), radius: 6, x: 0, y: 3)
     }
@@ -478,6 +556,14 @@ struct GameLibraryView: View {
     }
 
     // MARK: – Floating Bottom Console & Search Bar
+    private var activeDotColor: Color {
+        envColorScheme == .dark ? .white : .primary
+    }
+
+    private var inactiveDotColor: Color {
+        envColorScheme == .dark ? .white.opacity(0.35) : .primary.opacity(0.35)
+    }
+
     private var floatingBottomBar: some View {
         HStack(spacing: 10) {
             if isSearchExpanded {
@@ -511,58 +597,49 @@ struct GameLibraryView: View {
                     .accessibilityLabel(LocalizationHelper.string("close", default: "Close"))
                 }
                 .padding(.horizontal, 16)
-                .frame(height: 50)
+                .frame(height: 46)
                 .frame(maxWidth: .infinity)
-                .background(.ultraThinMaterial, in: Capsule())
-                .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 4)
+                .modifier(DockLiquidGlassCapsuleModifier())
                 .transition(.asymmetric(
                     insertion: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity),
                     removal: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity)
                 ))
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 4) {
-                            ForEach(availableConsoles) { console in
-                                let isSelected = (selectedConsole == console)
-                                Button {
-                                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                                        selectedConsole = console
-                                    }
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                } label: {
-                                    Text(console.title)
-                                        .font(.subheadline.weight(isSelected ? .semibold : .medium))
-                                        .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                                        .lineLimit(1)
-                                        .fixedSize(horizontal: true, vertical: false)
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 9)
-                                        .background {
-                                            if isSelected {
-                                                Capsule()
-                                                    .fill(Color.accentColor.opacity(0.15))
-                                                    .matchedGeometryEffect(id: "activeConsolePill", in: consoleBarNamespace)
-                                            }
-                                        }
+                HStack(spacing: 10) {
+                    Text(selectedConsole.shortTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .contentTransition(.numericText())
+
+                    HStack(spacing: 6) {
+                        ForEach(availableConsoles) { console in
+                            let isSelected = (selectedConsole == console)
+                            Button {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                                    selectedConsole = console
                                 }
-                                .buttonStyle(.plain)
-                                .id(console)
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            } label: {
+                                Capsule()
+                                    .fill(isSelected ? activeDotColor : inactiveDotColor)
+                                    .frame(width: isSelected ? 16 : 6, height: 6)
+                                    .padding(.vertical, 8)
+                                    .contentShape(Rectangle())
                             }
-                        }
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 5)
-                    }
-                    .onChange(of: selectedConsole) { _, newValue in
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                            proxy.scrollTo(newValue, anchor: .center)
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(console.title)
                         }
                     }
+                    .animation(.spring(response: 0.32, dampingFraction: 0.8), value: selectedConsole)
                 }
-                .frame(height: 50)
-                .background(.ultraThinMaterial, in: Capsule())
-                .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 4)
-                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
+                .padding(.horizontal, 16)
+                .frame(height: 46)
+                .modifier(DockLiquidGlassCapsuleModifier())
+                .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .leading)))
+
+                Spacer(minLength: 0)
 
                 Button {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
@@ -574,13 +651,13 @@ struct GameLibraryView: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.primary)
-                        .frame(width: 50, height: 50)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 4)
+                        .frame(width: 46, height: 46)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .modifier(DockLiquidGlassCircleModifier())
                 .accessibilityLabel(LocalizationHelper.string("search", default: "Search..."))
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
