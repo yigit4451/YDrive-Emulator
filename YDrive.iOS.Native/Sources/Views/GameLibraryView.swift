@@ -233,6 +233,7 @@ struct GameLibraryView: View {
             mainContent
                 .navigationTitle(selectedConsole.title)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.hidden, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
@@ -409,15 +410,20 @@ struct GameLibraryView: View {
             if viewModel.games.isEmpty {
                 emptyState
             } else {
-                TabView(selection: $selectedConsole) {
-                    ForEach(availableConsoles) { console in
-                        consolePage(for: console)
-                            .tag(console)
+                GeometryReader { proxy in
+                    let topInset = proxy.safeAreaInsets.top
+                    let bottomInset = proxy.safeAreaInsets.bottom
+
+                    TabView(selection: $selectedConsole) {
+                        ForEach(availableConsoles) { console in
+                            consolePage(for: console, topInset: topInset, bottomInset: bottomInset)
+                                .tag(console)
+                        }
                     }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
+                    .ignoresSafeArea(edges: [.top, .bottom])
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
-                .ignoresSafeArea(edges: .bottom)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -444,7 +450,7 @@ struct GameLibraryView: View {
     }
 
     @ViewBuilder
-    private func consolePage(for console: LibraryConsoleTab) -> some View {
+    private func consolePage(for console: LibraryConsoleTab, topInset: CGFloat, bottomInset: CGFloat) -> some View {
         let pageGames = games(for: console)
         let pageSaveStates = continuePlayingItems(for: console)
 
@@ -465,8 +471,8 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, 16)
-                .padding(.bottom, 92)
+                .padding(.top, topInset + 10)
+                .padding(.bottom, bottomInset + 72)
             }
         }
     }
