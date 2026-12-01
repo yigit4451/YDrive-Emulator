@@ -147,6 +147,7 @@ struct EmulatorView: View {
                             engine.setPaused(!engine.isPaused)
                         } label: {
                             Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
+                                .font(.title3)
                         }
                         .tint(.white)
 
@@ -154,6 +155,7 @@ struct EmulatorView: View {
                             withAnimation { isTopBarVisible = false }
                         } label: {
                             Image(systemName: "chevron.up")
+                                .font(.title3)
                         }
                         .tint(.white)
 
@@ -162,6 +164,7 @@ struct EmulatorView: View {
                             showingExitConfirmation = true
                         } label: {
                             Image(systemName: "xmark")
+                                .font(.title3)
                                 .foregroundStyle(.red)
                         }
 
@@ -218,6 +221,7 @@ struct EmulatorView: View {
                             }
                         } label: {
                             Image(systemName: "ellipsis.circle")
+                                .font(.title3)
                                 .foregroundStyle(.white)
                         }
                         .tint(.white)
@@ -228,6 +232,7 @@ struct EmulatorView: View {
                             engine.setPaused(!engine.isPaused)
                         } label: {
                             Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
+                                .font(.title3)
                         }
                         .tint(.white)
 
@@ -239,6 +244,7 @@ struct EmulatorView: View {
                             }
                         } label: {
                             Image(systemName: "tray.and.arrow.down")
+                                .font(.title3)
                         }
                         .tint(.white)
 
@@ -246,6 +252,7 @@ struct EmulatorView: View {
                             takeScreenshot()
                         } label: {
                             Image(systemName: "camera.fill")
+                                .font(.title3)
                         }
                         .tint(.white)
 
@@ -254,6 +261,7 @@ struct EmulatorView: View {
                             showingRestartConfirmation = true
                         } label: {
                             Image(systemName: "arrow.counterclockwise")
+                                .font(.title3)
                         }
                         .tint(.white)
 
@@ -261,6 +269,7 @@ struct EmulatorView: View {
                             withAnimation { isTopBarVisible = false }
                         } label: {
                             Image(systemName: "chevron.up")
+                                .font(.title3)
                         }
                         .tint(.white)
 
@@ -269,6 +278,7 @@ struct EmulatorView: View {
                             showingExitConfirmation = true
                         } label: {
                             Image(systemName: "xmark")
+                                .font(.title3)
                                 .foregroundStyle(.red)
                         }
                     }
