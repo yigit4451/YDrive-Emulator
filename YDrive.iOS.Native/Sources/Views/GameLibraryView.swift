@@ -331,8 +331,15 @@ struct GameLibraryView: View {
                                 }
                             }
                     }
+                    .id(appTheme)
                     .presentationDetents([.large])
-                    .preferredColorScheme(colorScheme)
+                    .preferredColorScheme(AppThemeManager.colorScheme(for: appTheme))
+                    .onAppear {
+                        AppThemeManager.applyInterfaceStyle(for: appTheme)
+                    }
+                    .onChange(of: appTheme) { _, newTheme in
+                        AppThemeManager.applyInterfaceStyle(for: newTheme)
+                    }
                 }
                 .photosPicker(isPresented: $showingCoverPicker, selection: $selectedCoverItem, matching: .images, photoLibrary: .shared())
                 .onChange(of: selectedCoverItem) { _, newItem in

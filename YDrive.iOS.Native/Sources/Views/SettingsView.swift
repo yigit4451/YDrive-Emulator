@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(\.colorScheme) private var systemColorScheme
+
     // Appearance
     @AppStorage("appTheme")            private var appTheme          = "system"
 
@@ -47,14 +49,6 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        let colorScheme: ColorScheme? = {
-            switch appTheme {
-            case "dark": return .dark
-            case "light": return .light
-            default: return nil
-            }
-        }()
-        
         ZStack {
             // Adaptive background
             Color(UIColor.systemGroupedBackground)
@@ -212,7 +206,13 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
         }
-        .preferredColorScheme(colorScheme)
+        .preferredColorScheme(AppThemeManager.colorScheme(for: appTheme))
+        .onAppear {
+            AppThemeManager.applyInterfaceStyle(for: appTheme)
+        }
+        .onChange(of: appTheme) { _, newTheme in
+            AppThemeManager.applyInterfaceStyle(for: newTheme)
+        }
         .navigationTitle("settings")
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .alert(LocalizationHelper.string("settings.experimental_alert_title", default: "Experimental Features"), isPresented: $showExperimentalAlert) {

@@ -31,6 +31,43 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 }
 
+@MainActor
+enum AppThemeManager {
+    static func colorScheme(for appTheme: String) -> ColorScheme? {
+        switch appTheme {
+        case "dark":  return .dark
+        case "light": return .light
+        default:      return nil
+        }
+    }
+
+    static func interfaceStyle(for appTheme: String) -> UIUserInterfaceStyle {
+        switch appTheme {
+        case "dark":  return .dark
+        case "light": return .light
+        default:      return .unspecified
+        }
+    }
+
+    /// Synchronizes `overrideUserInterfaceStyle` across all connected UIWindows and
+    /// their presented view controllers (including open `.sheet` presentations) so
+    /// switching back to System (`.unspecified`) updates instantaneously.
+    static func applyInterfaceStyle(for appTheme: String) {
+        let style = interfaceStyle(for: appTheme)
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.overrideUserInterfaceStyle = style
+                var presented = window.rootViewController?.presentedViewController
+                while let vc = presented {
+                    vc.overrideUserInterfaceStyle = style
+                    presented = vc.presentedViewController
+                }
+            }
+        }
+    }
+}
+
 @main
 struct YDriveApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -44,18 +81,16 @@ struct YDriveApp: App {
         ])
     }
 
-    private var colorScheme: ColorScheme? {
-        switch appTheme {
-        case "dark":  return .dark
-        case "light": return .light
-        default:      return nil
-        }
-    }
-
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .preferredColorScheme(colorScheme)
+                .preferredColorScheme(AppThemeManager.colorScheme(for: appTheme))
+                .onAppear {
+                    AppThemeManager.applyInterfaceStyle(for: appTheme)
+                }
+                .onChange(of: appTheme) { _, newTheme in
+                    AppThemeManager.applyInterfaceStyle(for: newTheme)
+                }
         }
     }
 }
