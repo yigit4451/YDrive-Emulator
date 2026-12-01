@@ -218,7 +218,8 @@ struct GameLibraryView: View {
     var body: some View {
         NavigationStack {
             mainContent
-                .navigationTitle("YDrive")
+                .navigationTitle(selectedConsole.title)
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
@@ -559,20 +560,20 @@ struct GameLibraryView: View {
 
     // MARK: – Floating Bottom Console & Search Bar
     private var activeDotColor: Color {
-        envColorScheme == .dark ? .white : .primary
+        Color.accentColor
     }
 
     private var inactiveDotColor: Color {
-        envColorScheme == .dark ? .white.opacity(0.35) : .primary.opacity(0.35)
+        Color.accentColor.opacity(0.32)
     }
 
     private var floatingBottomBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 0) {
             if isSearchExpanded {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.accentColor)
 
                     TextField(
                         LocalizationHelper.string("search", default: "Search..."),
@@ -607,42 +608,42 @@ struct GameLibraryView: View {
                     removal: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity)
                 ))
             } else {
-                HStack(spacing: 10) {
-                    Text(selectedConsole.shortTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .contentTransition(.numericText())
-
-                    HStack(spacing: 6) {
-                        ForEach(availableConsoles) { console in
-                            let isSelected = (selectedConsole == console)
-                            Button {
-                                withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
-                                    selectedConsole = console
-                                }
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            } label: {
-                                Capsule()
-                                    .fill(isSelected ? activeDotColor : inactiveDotColor)
-                                    .frame(width: isSelected ? 16 : 6, height: 6)
-                                    .padding(.vertical, 8)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(console.title)
-                        }
-                    }
-                    .animation(.spring(response: 0.32, dampingFraction: 0.8), value: selectedConsole)
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 46)
-                .modifier(DockLiquidGlassCapsuleModifier())
-                .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .leading)))
+                // Leading balance spacer to keep the console dots capsule mathematically centered
+                Color.clear
+                    .frame(width: 46, height: 46)
+                    .allowsHitTesting(false)
 
                 Spacer(minLength: 0)
 
+                // Center: Compact dot-only Liquid Glass console capsule
+                HStack(spacing: 8) {
+                    ForEach(availableConsoles) { console in
+                        let isSelected = (selectedConsole == console)
+                        Button {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                                selectedConsole = console
+                            }
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        } label: {
+                            Capsule()
+                                .fill(isSelected ? activeDotColor : inactiveDotColor)
+                                .frame(width: isSelected ? 16 : 6, height: 6)
+                                .padding(.vertical, 8)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(console.title)
+                    }
+                }
+                .animation(.spring(response: 0.32, dampingFraction: 0.8), value: selectedConsole)
+                .padding(.horizontal, 18)
+                .frame(height: 46)
+                .modifier(DockLiquidGlassCapsuleModifier())
+                .transition(.opacity.combined(with: .scale(scale: 0.94)))
+
+                Spacer(minLength: 0)
+
+                // Trailing: Circular Liquid Glass search button
                 Button {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
                         isSearchExpanded = true
@@ -654,7 +655,7 @@ struct GameLibraryView: View {
                 } label: {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.accentColor)
                         .frame(width: 46, height: 46)
                         .contentShape(Circle())
                 }
