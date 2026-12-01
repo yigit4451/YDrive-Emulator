@@ -416,11 +416,12 @@ struct GameLibraryView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
+                .ignoresSafeArea(edges: .bottom)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             floatingBottomBar
         }
     }
@@ -463,6 +464,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
+                .padding(.bottom, 92)
             }
         }
     }
