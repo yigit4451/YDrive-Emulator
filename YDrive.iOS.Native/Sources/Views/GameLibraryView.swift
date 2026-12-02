@@ -679,49 +679,76 @@ struct GameLibraryView: View {
         Color.accentColor.opacity(0.32)
     }
 
+    private func closeSearch() {
+        viewModel.searchText = ""
+        isSearchFocused = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+            isSearchExpanded = false
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
     private var floatingBottomBar: some View {
         HStack(spacing: 0) {
             if isSearchExpanded {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
+                HStack(spacing: 10) {
+                    // Left: Liquid Glass Search Capsule
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
 
-                    TextField(
-                        LocalizationHelper.string("search", default: "Search..."),
-                        text: $viewModel.searchText
-                    )
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .focused($isSearchFocused)
-                    .onSubmit {
-                        isSearchFocused = false
-                    }
-
-                    Button {
-                        viewModel.searchText = ""
-                        isSearchFocused = false
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                            isSearchExpanded = false
+                        TextField(
+                            LocalizationHelper.string("search", default: "Search..."),
+                            text: $viewModel.searchText
+                        )
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .focused($isSearchFocused)
+                        .onSubmit {
+                            isSearchFocused = false
                         }
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 36, height: 36)
+
+                        if !viewModel.searchText.isEmpty {
+                            Button {
+                                viewModel.searchText = ""
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 28, height: 28)
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(LocalizationHelper.string("close", default: "Close"))
+                        }
+                    }
+                    .padding(.leading, 16)
+                    .padding(.trailing, viewModel.searchText.isEmpty ? 16 : 8)
+                    .frame(height: 46)
+                    .frame(maxWidth: .infinity)
+                    .modifier(DockLiquidGlassCapsuleModifier(interactive: false))
+
+                    // Right: Independent 46x46 Circular Liquid Glass Close Button
+                    Button(action: closeSearch) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(envColorScheme == .dark ? .white : .primary)
+                            .frame(width: 46, height: 46)
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .modifier(DockLiquidGlassCircleModifier())
+                    .highPriorityGesture(
+                        TapGesture().onEnded {
+                            closeSearch()
+                        }
+                    )
                     .accessibilityLabel(LocalizationHelper.string("close", default: "Close"))
                 }
-                .padding(.leading, 16)
-                .padding(.trailing, 6)
-                .frame(height: 46)
-                .frame(maxWidth: .infinity)
-                .modifier(DockLiquidGlassCapsuleModifier(interactive: false))
                 .transition(.asymmetric(
                     insertion: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity),
                     removal: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity)
