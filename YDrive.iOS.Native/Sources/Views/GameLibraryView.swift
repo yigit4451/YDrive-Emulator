@@ -570,7 +570,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, 6)
+                .padding(.top, 56)
                 .padding(.bottom, bottomInset + 72)
             }
             .modifier(LibraryScrollOffsetTrackerModifier { offset in
