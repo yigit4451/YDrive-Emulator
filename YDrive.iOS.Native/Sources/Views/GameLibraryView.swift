@@ -570,7 +570,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, 56)
+                .padding(.top, 72)
                 .padding(.bottom, bottomInset + 72)
             }
             .modifier(LibraryScrollOffsetTrackerModifier { offset in
@@ -713,6 +713,7 @@ struct GameLibraryView: View {
                         if !viewModel.searchText.isEmpty {
                             Button {
                                 viewModel.searchText = ""
+                                isSearchFocused = true
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
