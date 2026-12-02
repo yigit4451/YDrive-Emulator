@@ -543,7 +543,7 @@ struct GameLibraryView: View {
         let pageSaveStates = continuePlayingItems(for: console)
 
         if !viewModel.searchText.isEmpty && pageGames.isEmpty {
-            noResultsState
+            noResultsState(topInset: topInset)
         } else if pageGames.isEmpty {
             emptyConsoleState(for: console)
         } else {
@@ -995,22 +995,26 @@ struct GameLibraryView: View {
     }
 
     // MARK: – No Results State
-    private var noResultsState: some View {
-        VStack(spacing: 16) {
+    private func noResultsState(topInset: CGFloat) -> some View {
+        VStack(spacing: 14) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 64))
+                .font(.system(size: 52))
                 .foregroundStyle(.tertiary)
-            
+
             Text(NSLocalizedString("no_results", comment: ""))
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.primary)
-            
+
             Text(String(format: NSLocalizedString("no_results_for", comment: ""), viewModel.searchText))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+
+            Spacer(minLength: 0)
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 32)
+        .padding(.top, topInset + 56)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     // MARK: – Game Grid
