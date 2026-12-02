@@ -570,7 +570,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, topInset + 10)
+                .padding(.top, 6)
                 .padding(.bottom, bottomInset + 72)
             }
             .modifier(LibraryScrollOffsetTrackerModifier { offset in
@@ -606,7 +606,6 @@ struct GameLibraryView: View {
                 .padding(.vertical, 2)
             }
         }
-        .padding(.top, 8)
         .padding(.bottom, 4)
     }
 
@@ -774,7 +773,7 @@ struct GameLibraryView: View {
 
                 Spacer(minLength: 0)
 
-                // Center: Compact dot-only Liquid Glass console capsule
+                // Center: Compact Liquid Glass console capsule (house icon for All + dots for consoles)
                 HStack(spacing: 8) {
                     ForEach(availableConsoles) { console in
                         let isSelected = (selectedConsole == console)
@@ -784,11 +783,20 @@ struct GameLibraryView: View {
                             }
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         } label: {
-                            Capsule()
-                                .fill(isSelected ? activeDotColor : inactiveDotColor)
-                                .frame(width: isSelected ? 16 : 6, height: 6)
-                                .padding(.vertical, 8)
-                                .contentShape(Rectangle())
+                            Group {
+                                if console == .all {
+                                    Image(systemName: "house.fill")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(isSelected ? activeDotColor : inactiveDotColor)
+                                        .scaleEffect(isSelected ? 1.15 : 1.0)
+                                } else {
+                                    Capsule()
+                                        .fill(isSelected ? activeDotColor : inactiveDotColor)
+                                        .frame(width: isSelected ? 16 : 6, height: 6)
+                                }
+                            }
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(console.title)
