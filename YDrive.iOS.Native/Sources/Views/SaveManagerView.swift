@@ -19,7 +19,6 @@ struct SaveManagerView: View {
     @State private var showingDeleteAlert = false
     @State private var isSaving = false
     @State private var isLoading = true
-    @ObservedObject private var shareManager = RomShareManager.shared
 
     @Environment(\.colorScheme) private var envColorScheme
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -96,30 +95,7 @@ struct SaveManagerView: View {
                             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .contextMenu {
-                                Button {
-                                    loadState(slot: item.slot)
-                                } label: {
-                                    Label(LocalizationHelper.string("saves.load", default: "Load"), systemImage: "play.fill")
-                                }
-
-                                Button {
-                                    overwriteSave(slot: item.slot)
-                                } label: {
-                                    Label(LocalizationHelper.string("saves.overwrite", default: "Overwrite"), systemImage: "arrow.triangle.2.circlepath")
-                                }
-
-                                Button {
-                                    shareManager.shareSaveState(gameFileName: engine.resolveGameFilePath(gameFileName), slot: item.slot)
-                                } label: {
-                                    Label(LocalizationHelper.string("share", default: "Share"), systemImage: "square.and.arrow.up")
-                                }
-
-                                Button(role: .destructive) {
-                                    slotToDelete = item.slot
-                                    showingDeleteAlert = true
-                                } label: {
-                                    Label(LocalizationHelper.string("delete", default: "Delete"), systemImage: "trash")
-                                }
+                                saveSlotMenuActions(for: item)
                             }
                         }
                     }
@@ -191,16 +167,22 @@ struct SaveManagerView: View {
                 }
             }
         }
-        .sheet(item: $shareManager.shareItem) { item in
-            ActivityViewController(activityItems: [item.url])
-                .ignoresSafeArea()
+    }
+
+    @ViewBuilder
+    private func saveSlotMenuActions(for item: SaveSlotItem) -> some View {
+        Button {
+            loadState(slot: item.slot)
+        } label: {
+            Label(NSLocalizedString("play", comment: ""), systemImage: "play.fill")
         }
-        .overlay {
-            if shareManager.isArchiving {
-                ShareLoadingHUD()
-            }
+
+        Button(role: .destructive) {
+            slotToDelete = item.slot
+            showingDeleteAlert = true
+        } label: {
+            Label(LocalizationHelper.string("delete", default: "Delete"), systemImage: "trash")
         }
-        .animation(.easeInOut(duration: 0.2), value: shareManager.isArchiving)
     }
 
     // MARK: – Save Card (2-Column Grid Item)
@@ -230,20 +212,37 @@ struct SaveManagerView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .padding(8)
 
-            // Slot Details
-            VStack(alignment: .leading, spacing: 4) {
-                Text(LocalizationHelper.format("saves.slot", item.slot + 1))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.primary)
-
-                HStack(spacing: 4) {
-                    Image(systemName: "clock")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                    Text(item.date, format: .dateTime.month().day().hour().minute())
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+            // Slot Details + Three-Dot Menu
+            HStack(alignment: .center, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.slot == 0
+                         ? LocalizationHelper.string("library.auto_save", default: "Auto Save")
+                         : LocalizationHelper.format("saves.slot", Int64(item.slot)))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                        Text(item.date, format: .dateTime.month().day().hour().minute())
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                Menu {
+                    saveSlotMenuActions(for: item)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

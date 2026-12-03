@@ -151,6 +151,32 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
     }
 }
 
+private struct SaveCardLiquidGlassBarModifier: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(.regular, in: Rectangle())
+        } else {
+            fallbackContent(content)
+        }
+        #else
+        fallbackContent(content)
+        #endif
+    }
+
+    private func fallbackContent(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(Color.white.opacity(0.28))
+                    .frame(height: 0.75)
+            }
+    }
+}
+
 private struct LibraryScrollOffsetPreferenceKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -628,7 +654,7 @@ struct GameLibraryView: View {
                 .padding(.horizontal, 16)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 12) {
+                LazyHStack(spacing: 14) {
                     ForEach(items) { item in
                         Button {
                             launchGame(item.game, initialSaveSlot: item.slot)
@@ -637,21 +663,35 @@ struct GameLibraryView: View {
                         }
                         .buttonStyle(.plain)
                         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .contextMenu {
-                            contextMenuContent(for: item.game)
+                            Button {
+                                launchGame(item.game, initialSaveSlot: item.slot)
+                            } label: {
+                                Label(NSLocalizedString("play", comment: ""), systemImage: "play.fill")
+                            }
+
+                            Button(role: .destructive) {
+                                deleteSaveState(item)
+                            } label: {
+                                Label(LocalizationHelper.string("delete", default: "Delete"), systemImage: "trash")
+                            }
                         }
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 2)
+                .padding(.vertical, 4)
             }
         }
-        .padding(.bottom, 4)
+        .padding(.bottom, 6)
     }
 
     private func continuePlayingCard(for item: ContinuePlayingItem) -> some View {
-        HStack(spacing: 12) {
+        VStack(spacing: 0) {
+            // Wide in-game screenshot preview
             ZStack {
+                Color(UIColor.secondarySystemFill)
+
                 if let thumbPath = item.thumbnailPath,
                    let thumbImage = UIImage(contentsOfFile: thumbPath) {
                     Image(uiImage: thumbImage)
@@ -662,51 +702,131 @@ struct GameLibraryView: View {
                         .resizable()
                         .scaledToFill()
                 } else {
-                    Color(UIColor.secondarySystemFill)
                     Image(systemName: "gamecontroller.fill")
-                        .font(.body)
+                        .font(.system(size: 32, weight: .light))
                         .foregroundStyle(.tertiary)
                 }
-
-                Image(systemName: "play.fill")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 24, height: 24)
-                    .background(Color.black.opacity(0.45), in: Circle())
             }
-            .frame(width: 72, height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .frame(width: 260, height: 138)
+            .clipped()
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.game.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
+            // Liquid Glass bottom info bar (no core name)
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(saveSlotLabel(for: item))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .lineLimit(1)
 
-                Text(saveStateSubtitle(for: item))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Text(item.game.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+
+                        Text(Self.relativeDateFormatter.localizedString(for: item.date, relativeTo: Date()))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                Text(shortConsoleName(for: item.game.consoleName))
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(consoleColor(for: item.game.consoleName))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3.5)
+                    .background(
+                        consoleColor(for: item.game.consoleName).opacity(0.12),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(consoleColor(for: item.game.consoleName).opacity(0.35), lineWidth: 0.75)
+                    )
                     .lineLimit(1)
-                    .minimumScaleFactor(0.9)
+                    .fixedSize()
             }
-
-            Spacer(minLength: 0)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(width: 260, alignment: .leading)
+            .modifier(SaveCardLiquidGlassBarModifier())
         }
-        .padding(10)
-        .frame(width: 244, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: Color.black.opacity(0.08), radius: 6, x: 0, y: 3)
+        .frame(width: 260)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.primary.opacity(0.14), lineWidth: 0.75)
+        )
+        .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 4)
     }
 
-    private func saveStateSubtitle(for item: ContinuePlayingItem) -> String {
-        let slotText: String
+    private func saveSlotLabel(for item: ContinuePlayingItem) -> String {
         if item.slot == 0 {
-            slotText = LocalizationHelper.string("library.auto_save", default: "Auto Save")
+            return LocalizationHelper.string("library.auto_save", default: "Auto Save")
         } else {
-            slotText = LocalizationHelper.format("saves.slot", Int64(item.slot))
+            return LocalizationHelper.format("saves.slot", Int64(item.slot))
         }
-        let timeText = Self.relativeDateFormatter.localizedString(for: item.date, relativeTo: Date())
-        return "\(slotText) · \(timeText)"
+    }
+
+    private func shortConsoleName(for consoleName: String) -> String {
+        switch consoleName {
+        case "SEGA Genesis":
+            return "Genesis"
+        case "SEGA Master System":
+            return "Master System"
+        case "SEGA CD":
+            return "SEGA CD"
+        case "SEGA 32X":
+            return "32X"
+        case "SEGA Game Gear":
+            return "Game Gear"
+        default:
+            return consoleName
+        }
+    }
+
+    private func deleteSaveState(_ item: ContinuePlayingItem) {
+        let gameFileName = item.game.fileName
+        let slot = item.slot
+        let isYdCore = enableExperimentalCore
+
+        withAnimation(.easeInOut(duration: 0.2)) {
+            saveStates.removeAll { $0.id == item.id && $0.slot == item.slot }
+        }
+
+        Task.detached(priority: .userInitiated) {
+            let fm = FileManager.default
+            let gameURL = URL(fileURLWithPath: gameFileName)
+            let gameDir = gameURL.deletingLastPathComponent()
+            let extensions = isYdCore
+                ? ["_ydcore.state", "_ydcore.jpg", "_ydcore.png"]
+                : [".state", ".jpg", ".png"]
+
+            for ext in extensions {
+                let fileURL = gameDir.appendingPathComponent("slot\(slot)\(ext)")
+                try? fm.removeItem(at: fileURL)
+            }
+
+            if !isYdCore, let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
+                let savesDir = docs.appendingPathComponent("Saves", isDirectory: true)
+                let safeName = gameFileName.replacingOccurrences(of: "/", with: "_")
+                for ext in extensions {
+                    let fileURL = savesDir.appendingPathComponent("\(safeName)_slot\(slot)\(ext)")
+                    try? fm.removeItem(at: fileURL)
+                }
+            }
+
+            await MainActor.run {
+                self.refreshSaveStates()
+            }
+        }
     }
 
     // MARK: – Floating Bottom Console & Search Bar
