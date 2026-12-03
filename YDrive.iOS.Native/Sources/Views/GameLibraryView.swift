@@ -334,11 +334,13 @@ struct GameLibraryView: View {
                         viewModel: viewModel,
                         initialSaveSlot: request.initialSaveSlot
                     )
-                    .defersSystemGestures(on: .all)
+                    .defersSystemGestures(on: .bottom)
+                    .persistentSystemOverlays(.hidden)
                     .preferredColorScheme(colorScheme)
                 }
                 .sheet(item: $showingDetailsForGame) { game in
                     GameDetailView(initialGame: game, viewModel: viewModel)
+                        .defersSystemGestures(on: [])
                         .preferredColorScheme(colorScheme)
                 }
                 .sheet(item: $shareManager.shareItem) { item in
@@ -363,6 +365,8 @@ struct GameLibraryView: View {
                     }
                     .id(appTheme)
                     .presentationDetents([.large])
+                    .defersSystemGestures(on: [])
+                    .persistentSystemOverlays(.automatic)
                     .preferredColorScheme(AppThemeManager.colorScheme(for: appTheme))
                     .onAppear {
                         AppThemeManager.applyInterfaceStyle(for: appTheme)
@@ -404,6 +408,7 @@ struct GameLibraryView: View {
                         quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: newRequest.game.fileName)
                     } else {
                         refreshSaveStates()
+                        refreshSystemGesturePreferences()
                     }
                 }
                 .onChange(of: viewModel.games) { _, _ in
@@ -426,6 +431,7 @@ struct GameLibraryView: View {
                     viewModel.syncWithDocumentsDirectory()
                     quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: lastPlayedFileName)
                     refreshSaveStates()
+                    refreshSystemGesturePreferences()
                     // Check if a shortcut was queued before view mounted
                     if let target = quickActionManager.targetGameFileName,
                        let game = viewModel.games.first(where: { $0.fileName == target }) {
@@ -438,7 +444,21 @@ struct GameLibraryView: View {
                     }
                 }
         }
+        .defersSystemGestures(on: [])
+        .persistentSystemOverlays(.automatic)
         .preferredColorScheme(colorScheme)
+    }
+
+    private func refreshSystemGesturePreferences() {
+        DispatchQueue.main.async {
+            for scene in UIApplication.shared.connectedScenes {
+                guard let windowScene = scene as? UIWindowScene else { continue }
+                for window in windowScene.windows {
+                    window.rootViewController?.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+                    window.rootViewController?.setNeedsUpdateOfHomeIndicatorAutoHidden()
+                }
+            }
+        }
     }
 
     private var isTopBarScrolled: Bool {
@@ -590,7 +610,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, 72)
+                .padding(.top, 60)
                 .padding(.bottom, bottomInset + 72)
             }
             .modifier(LibraryScrollOffsetTrackerModifier { offset in

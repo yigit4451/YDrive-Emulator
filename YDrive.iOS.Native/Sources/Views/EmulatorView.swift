@@ -117,7 +117,8 @@ struct EmulatorView: View {
             }
             .ignoresSafeArea()
             .statusBarHidden(true)
-            .defersSystemGestures(on: .all)
+            .defersSystemGestures(on: .bottom)
+            .persistentSystemOverlays(.hidden)
             .toolbar(isTopBarVisible ? .visible : .hidden, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -380,7 +381,8 @@ struct EmulatorView: View {
                 .ignoresSafeArea()
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.78), value: showScreenshotToast)
-        .defersSystemGestures(on: .all)
+        .defersSystemGestures(on: .bottom)
+        .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.dark)
     }
 
