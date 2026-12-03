@@ -386,7 +386,7 @@ struct GameLibraryView: View {
                 .onChange(of: quickActionManager.targetGameFileName) { _, fileName in
                     guard let fileName, !fileName.isEmpty else { return }
                     if let game = viewModel.games.first(where: { $0.fileName == fileName }) {
-                        launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
+                        launchGame(game)
                         lastPlayedFileName = game.fileName
                     }
                     quickActionManager.targetGameFileName = nil
@@ -429,7 +429,7 @@ struct GameLibraryView: View {
                     // Check if a shortcut was queued before view mounted
                     if let target = quickActionManager.targetGameFileName,
                        let game = viewModel.games.first(where: { $0.fileName == target }) {
-                        launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
+                        launchGame(game)
                         lastPlayedFileName = game.fileName
                         quickActionManager.targetGameFileName = nil
                     } else if quickActionManager.shouldOpenAddRom {
@@ -489,6 +489,24 @@ struct GameLibraryView: View {
         .ignoresSafeArea(edges: .top)
     }
 
+    private func launchGame(_ game: GameItem, initialSaveSlot: Int? = nil) {
+        guard launchRequest == nil else { return }
+
+        let needsSearchDismissal = isSearchExpanded || isSearchFocused || !viewModel.searchText.isEmpty
+        if needsSearchDismissal {
+            isSearchFocused = false
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            viewModel.searchText = ""
+            isSearchExpanded = false
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                launchRequest = GameLaunchRequest(game: game, initialSaveSlot: initialSaveSlot)
+            }
+        } else {
+            launchRequest = GameLaunchRequest(game: game, initialSaveSlot: initialSaveSlot)
+        }
+    }
+
     @ViewBuilder
     private var mainContent: some View {
         Group {
@@ -506,6 +524,8 @@ struct GameLibraryView: View {
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
+                    .toolbar(.hidden, for: .tabBar)
+                    .toolbar(.hidden, for: .bottomBar)
                     .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
                     .ignoresSafeArea(edges: [.top, .bottom])
                     .overlay(alignment: .top) {
@@ -591,7 +611,7 @@ struct GameLibraryView: View {
                 LazyHStack(spacing: 12) {
                     ForEach(items) { item in
                         Button {
-                            launchRequest = GameLaunchRequest(game: item.game, initialSaveSlot: item.slot)
+                            launchGame(item.game, initialSaveSlot: item.slot)
                         } label: {
                             continuePlayingCard(for: item)
                         }
@@ -678,6 +698,12 @@ struct GameLibraryView: View {
         Color.accentColor.opacity(0.32)
     }
 
+    private func clearSearchText() {
+        viewModel.searchText = ""
+        isSearchFocused = true
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
     private func closeSearch() {
         viewModel.searchText = ""
         isSearchFocused = false
@@ -711,11 +737,7 @@ struct GameLibraryView: View {
                         }
 
                         if !viewModel.searchText.isEmpty {
-                            Button {
-                                viewModel.searchText = ""
-                                isSearchFocused = true
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            } label: {
+                            Button(action: clearSearchText) {
                                 Image(systemName: "xmark.circle.fill")
                                     .font(.system(size: 16, weight: .medium))
                                     .foregroundStyle(.secondary)
@@ -723,7 +745,12 @@ struct GameLibraryView: View {
                                     .contentShape(Circle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(LocalizationHelper.string("close", default: "Close"))
+                            .highPriorityGesture(
+                                TapGesture().onEnded {
+                                    clearSearchText()
+                                }
+                            )
+                            .accessibilityLabel(LocalizationHelper.string("clear", default: "Clear"))
                         }
                     }
                     .padding(.leading, 16)
@@ -1031,7 +1058,7 @@ struct GameLibraryView: View {
         LazyVGrid(columns: columns, spacing: 16) {
             ForEach(games) { game in
                 Button {
-                    launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
+                    launchGame(game)
                 } label: {
                     GameCardView(game: game)
                 }
@@ -1051,7 +1078,7 @@ struct GameLibraryView: View {
         LazyVStack(spacing: 10) {
             ForEach(games) { game in
                 Button {
-                    launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
+                    launchGame(game)
                 } label: {
                     gameRow(for: game)
                 }
@@ -1145,7 +1172,7 @@ struct GameLibraryView: View {
     @ViewBuilder
     private func contextMenuContent(for game: GameItem) -> some View {
         Button {
-            launchRequest = GameLaunchRequest(game: game, initialSaveSlot: nil)
+            launchGame(game)
         } label: {
             Label(NSLocalizedString("play", comment: ""), systemImage: "play.fill")
         }

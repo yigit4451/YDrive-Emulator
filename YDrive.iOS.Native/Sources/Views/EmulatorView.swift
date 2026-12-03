@@ -341,8 +341,23 @@ struct EmulatorView: View {
             observeControllers()
             startEmulator()
         }
+        .onAppear {
+            if !engine.isRunning && engine.errorMessage == nil {
+                startEmulator()
+            }
+        }
         .onChange(of: engine.coreAvailable) { _, available in
             if available {
+                isLoading = false
+            }
+        }
+        .onChange(of: engine.isRunning) { _, running in
+            if running {
+                isLoading = false
+            }
+        }
+        .onChange(of: engine.errorMessage) { _, errorMsg in
+            if errorMsg != nil {
                 isLoading = false
             }
         }
@@ -567,6 +582,10 @@ struct EmulatorView: View {
         if game.consoleName == "SEGA CD" && !BiosManager.shared.hasAnySegaCDBios() {
             isLoading = false
             showingBiosAlert = true
+            return
+        }
+        if engine.coreAvailable && engine.isRunning {
+            isLoading = false
             return
         }
         isLoading = true
