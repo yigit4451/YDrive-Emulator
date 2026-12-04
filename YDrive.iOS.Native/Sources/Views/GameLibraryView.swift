@@ -64,14 +64,6 @@ private enum LibraryConsoleTab: String, Hashable, Identifiable {
     }
 }
 
-private struct ContinuePlayingItem: Identifiable, Hashable {
-    var id: UUID { game.id }
-    let game: GameItem
-    let slot: Int
-    let date: Date
-    let thumbnailPath: String?
-}
-
 private struct GameLaunchRequest: Identifiable, Equatable {
     let id = UUID()
     let game: GameItem
@@ -151,32 +143,6 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
     }
 }
 
-private struct SaveCardLiquidGlassBarModifier: ViewModifier {
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            content
-                .glassEffect(.regular, in: Rectangle())
-        } else {
-            fallbackContent(content)
-        }
-        #else
-        fallbackContent(content)
-        #endif
-    }
-
-    private func fallbackContent(_ content: Content) -> some View {
-        content
-            .background(.ultraThinMaterial)
-            .overlay(alignment: .top) {
-                Rectangle()
-                    .fill(Color.white.opacity(0.28))
-                    .frame(height: 0.75)
-            }
-    }
-}
-
 private struct LibraryScrollOffsetPreferenceKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -220,7 +186,6 @@ struct GameLibraryView: View {
     @State private var selectedConsole: LibraryConsoleTab = .all
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
-    @State private var saveStates: [ContinuePlayingItem] = []
     @State private var scrolledConsoles: Set<LibraryConsoleTab> = []
 
     @State private var showingRenameAlert = false
@@ -244,12 +209,6 @@ struct GameLibraryView: View {
         }
         return tabs
     }
-
-    private static let relativeDateFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        return formatter
-    }()
 
     private var colorScheme: ColorScheme? {
         switch appTheme {
@@ -433,30 +392,23 @@ struct GameLibraryView: View {
                         lastPlayedFileName = newRequest.game.fileName
                         quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: newRequest.game.fileName)
                     } else {
-                        refreshSaveStates()
                         refreshSystemGesturePreferences()
                     }
-                }
-                .onChange(of: viewModel.games) { _, _ in
-                    refreshSaveStates()
                 }
                 .onChange(of: enableExperimentalCore) { _, isEnabled in
                     if !isEnabled && selectedConsole == .segaCD {
                         selectedConsole = .all
                     }
-                    refreshSaveStates()
                 }
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active {
                         viewModel.syncWithDocumentsDirectory()
                         quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: lastPlayedFileName)
-                        refreshSaveStates()
                     }
                 }
                 .onAppear {
                     viewModel.syncWithDocumentsDirectory()
                     quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: lastPlayedFileName)
-                    refreshSaveStates()
                     refreshSystemGesturePreferences()
                     // Check if a shortcut was queued before view mounted
                     if let target = quickActionManager.targetGameFileName,
@@ -566,6 +518,7 @@ struct GameLibraryView: View {
                     TabView(selection: $selectedConsole) {
                         ForEach(availableConsoles) { console in
                             consolePage(for: console, topInset: topInset, bottomInset: bottomInset)
+                                .clipped()
                                 .tag(console)
                         }
                     }
@@ -595,18 +548,9 @@ struct GameLibraryView: View {
         return viewModel.filteredGames.filter { $0.consoleName == filterName }
     }
 
-    private func continuePlayingItems(for console: LibraryConsoleTab) -> [ContinuePlayingItem] {
-        guard viewModel.searchText.isEmpty else { return [] }
-        guard let filterName = console.consoleFilterName else {
-            return saveStates
-        }
-        return saveStates.filter { $0.game.consoleName == filterName }
-    }
-
     @ViewBuilder
     private func consolePage(for console: LibraryConsoleTab, topInset: CGFloat, bottomInset: CGFloat) -> some View {
         let pageGames = games(for: console)
-        let pageSaveStates = continuePlayingItems(for: console)
 
         if !viewModel.searchText.isEmpty && pageGames.isEmpty {
             noResultsState(topInset: topInset)
@@ -626,206 +570,18 @@ struct GameLibraryView: View {
                         .frame(height: 0)
                     }
 
-                    if !pageSaveStates.isEmpty {
-                        continuePlayingSection(items: pageSaveStates)
-                    }
-
                     if viewMode == "grid" {
                         gameGrid(games: pageGames)
                     } else {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, 60)
-                .padding(.bottom, bottomInset + 72)
+                .padding(.top, 56)
+                .padding(.bottom, max(bottomInset + 72, 96))
             }
             .modifier(LibraryScrollOffsetTrackerModifier { offset in
                 updateScrollState(for: console, offset: offset)
             })
-        }
-    }
-
-    // MARK: – Continue Playing Strip
-    private func continuePlayingSection(items: [ContinuePlayingItem]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(LocalizationHelper.string("library.continue_playing", default: "Continue Playing"))
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 16)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
-                    ForEach(items) { item in
-                        Button {
-                            launchGame(item.game, initialSaveSlot: item.slot)
-                        } label: {
-                            continuePlayingCard(for: item)
-                        }
-                        .buttonStyle(.plain)
-                        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .contextMenu {
-                            Button {
-                                launchGame(item.game, initialSaveSlot: item.slot)
-                            } label: {
-                                Label(NSLocalizedString("play", comment: ""), systemImage: "play.fill")
-                            }
-
-                            Button(role: .destructive) {
-                                deleteSaveState(item)
-                            } label: {
-                                Label(LocalizationHelper.string("delete", default: "Delete"), systemImage: "trash")
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
-            }
-        }
-        .padding(.bottom, 6)
-    }
-
-    private func continuePlayingCard(for item: ContinuePlayingItem) -> some View {
-        VStack(spacing: 0) {
-            // Wide in-game screenshot preview
-            ZStack {
-                Color(UIColor.secondarySystemFill)
-
-                if let thumbPath = item.thumbnailPath,
-                   let thumbImage = UIImage(contentsOfFile: thumbPath) {
-                    Image(uiImage: thumbImage)
-                        .resizable()
-                        .scaledToFill()
-                } else if let coverImage = item.game.resolveCoverImage() {
-                    Image(uiImage: coverImage)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    Image(systemName: "gamecontroller.fill")
-                        .font(.system(size: 32, weight: .light))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .frame(width: 260, height: 138)
-            .clipped()
-
-            // Liquid Glass bottom info bar (no core name)
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(saveSlotLabel(for: item))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .lineLimit(1)
-
-                    Text(item.game.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-
-                    HStack(spacing: 4) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-
-                        Text(Self.relativeDateFormatter.localizedString(for: item.date, relativeTo: Date()))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-
-                Spacer(minLength: 4)
-
-                Text(shortConsoleName(for: item.game.consoleName))
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(consoleColor(for: item.game.consoleName))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3.5)
-                    .background(
-                        consoleColor(for: item.game.consoleName).opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(consoleColor(for: item.game.consoleName).opacity(0.35), lineWidth: 0.75)
-                    )
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(width: 260, alignment: .leading)
-            .modifier(SaveCardLiquidGlassBarModifier())
-        }
-        .frame(width: 260)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.primary.opacity(0.14), lineWidth: 0.75)
-        )
-        .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 4)
-    }
-
-    private func saveSlotLabel(for item: ContinuePlayingItem) -> String {
-        if item.slot == 0 {
-            return LocalizationHelper.string("library.auto_save", default: "Auto Save")
-        } else {
-            return LocalizationHelper.format("saves.slot", Int64(item.slot))
-        }
-    }
-
-    private func shortConsoleName(for consoleName: String) -> String {
-        switch consoleName {
-        case "SEGA Genesis":
-            return "Genesis"
-        case "SEGA Master System":
-            return "Master System"
-        case "SEGA CD":
-            return "SEGA CD"
-        case "SEGA 32X":
-            return "32X"
-        case "SEGA Game Gear":
-            return "Game Gear"
-        default:
-            return consoleName
-        }
-    }
-
-    private func deleteSaveState(_ item: ContinuePlayingItem) {
-        let gameFileName = item.game.fileName
-        let slot = item.slot
-        let isYdCore = enableExperimentalCore
-
-        withAnimation(.easeInOut(duration: 0.2)) {
-            saveStates.removeAll { $0.id == item.id && $0.slot == item.slot }
-        }
-
-        Task.detached(priority: .userInitiated) {
-            let fm = FileManager.default
-            let gameURL = URL(fileURLWithPath: gameFileName)
-            let gameDir = gameURL.deletingLastPathComponent()
-            let extensions = isYdCore
-                ? ["_ydcore.state", "_ydcore.jpg", "_ydcore.png"]
-                : [".state", ".jpg", ".png"]
-
-            for ext in extensions {
-                let fileURL = gameDir.appendingPathComponent("slot\(slot)\(ext)")
-                try? fm.removeItem(at: fileURL)
-            }
-
-            if !isYdCore, let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
-                let savesDir = docs.appendingPathComponent("Saves", isDirectory: true)
-                let safeName = gameFileName.replacingOccurrences(of: "/", with: "_")
-                for ext in extensions {
-                    let fileURL = savesDir.appendingPathComponent("\(safeName)_slot\(slot)\(ext)")
-                    try? fm.removeItem(at: fileURL)
-                }
-            }
-
-            await MainActor.run {
-                self.refreshSaveStates()
-            }
         }
     }
 
@@ -1005,123 +761,6 @@ struct GameLibraryView: View {
         .padding(.bottom, 8)
     }
 
-    // MARK: – Save State Scanner
-    private func refreshSaveStates() {
-        let snapshots: [(id: UUID, fileName: String)] = viewModel.games.map { ($0.id, $0.fileName) }
-        let expectYdCore = enableExperimentalCore
-
-        Task.detached(priority: .userInitiated) {
-            let fm = FileManager.default
-            let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first
-            let legacySavesDir = docs?.appendingPathComponent("Saves", isDirectory: true)
-
-            var discovered: [(gameID: UUID, slot: Int, date: Date, thumbnailPath: String?)] = []
-
-            for snapshot in snapshots {
-                let gameURL = URL(fileURLWithPath: snapshot.fileName)
-                let gameDir = gameURL.deletingLastPathComponent()
-
-                var latestSlot: Int?
-                var latestDate: Date = .distantPast
-                var latestIsLegacy = false
-
-                if let files = try? fm.contentsOfDirectory(atPath: gameDir.path) {
-                    for file in files {
-                        guard file.hasPrefix("slot") else { continue }
-                        let isYd = file.hasSuffix("_ydcore.state")
-                        let isPico = file.hasSuffix(".state") && !isYd
-                        guard (expectYdCore && isYd) || (!expectYdCore && isPico) else { continue }
-                        let numStr = file
-                            .replacingOccurrences(of: "slot", with: "")
-                            .replacingOccurrences(of: "_ydcore.state", with: "")
-                            .replacingOccurrences(of: ".state", with: "")
-                        guard let slot = Int(numStr) else { continue }
-                        let fullPath = gameDir.appendingPathComponent(file).path
-                        if let attr = try? fm.attributesOfItem(atPath: fullPath),
-                           let date = attr[.modificationDate] as? Date,
-                           date > latestDate {
-                            latestDate = date
-                            latestSlot = slot
-                            latestIsLegacy = false
-                        }
-                    }
-                }
-
-                if !expectYdCore, let savesDir = legacySavesDir {
-                    let safeName = snapshot.fileName.replacingOccurrences(of: "/", with: "_")
-                    if let files = try? fm.contentsOfDirectory(atPath: savesDir.path) {
-                        for file in files {
-                            guard file.hasPrefix("\(safeName)_slot"),
-                                  file.hasSuffix(".state"),
-                                  !file.hasSuffix("_ydcore.state") else { continue }
-                            let numStr = file
-                                .replacingOccurrences(of: "\(safeName)_slot", with: "")
-                                .replacingOccurrences(of: ".state", with: "")
-                            guard let slot = Int(numStr) else { continue }
-                            let fullPath = savesDir.appendingPathComponent(file).path
-                            if let attr = try? fm.attributesOfItem(atPath: fullPath),
-                               let date = attr[.modificationDate] as? Date,
-                               date > latestDate {
-                                latestDate = date
-                                latestSlot = slot
-                                latestIsLegacy = true
-                            }
-                        }
-                    }
-                }
-
-                if let slot = latestSlot {
-                    var thumbPath: String?
-                    let thumbCandidates: [URL]
-                    if expectYdCore {
-                        thumbCandidates = [
-                            gameDir.appendingPathComponent("slot\(slot)_ydcore.jpg"),
-                            gameDir.appendingPathComponent("slot\(slot)_ydcore.png")
-                        ]
-                    } else if latestIsLegacy, let savesDir = legacySavesDir {
-                        let safeName = snapshot.fileName.replacingOccurrences(of: "/", with: "_")
-                        thumbCandidates = [
-                            savesDir.appendingPathComponent("\(safeName)_slot\(slot).jpg"),
-                            savesDir.appendingPathComponent("\(safeName)_slot\(slot).png"),
-                            gameDir.appendingPathComponent("slot\(slot).jpg"),
-                            gameDir.appendingPathComponent("slot\(slot).png")
-                        ]
-                    } else {
-                        thumbCandidates = [
-                            gameDir.appendingPathComponent("slot\(slot).jpg"),
-                            gameDir.appendingPathComponent("slot\(slot).png")
-                        ]
-                    }
-                    for candidate in thumbCandidates where fm.fileExists(atPath: candidate.path) {
-                        thumbPath = candidate.path
-                        break
-                    }
-
-                    discovered.append((
-                        gameID: snapshot.id,
-                        slot: slot,
-                        date: latestDate,
-                        thumbnailPath: thumbPath
-                    ))
-                }
-            }
-
-            let sorted = discovered.sorted { $0.date > $1.date }
-            await MainActor.run {
-                let gamesById = Dictionary(uniqueKeysWithValues: viewModel.games.map { ($0.id, $0) })
-                self.saveStates = sorted.compactMap { entry in
-                    guard let game = gamesById[entry.gameID] else { return nil }
-                    return ContinuePlayingItem(
-                        game: game,
-                        slot: entry.slot,
-                        date: entry.date,
-                        thumbnailPath: entry.thumbnailPath
-                    )
-                }
-            }
-        }
-    }
-
     // MARK: – Empty State
     private var emptyState: some View {
         VStack(spacing: 24) {
@@ -1210,7 +849,8 @@ struct GameLibraryView: View {
                 }
             }
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
     }
 
     // MARK: – Game List
@@ -1231,7 +871,7 @@ struct GameLibraryView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.bottom, 12)
     }
 
     private func gameRow(for game: GameItem) -> some View {
