@@ -151,22 +151,22 @@ private struct LibraryScrollOffsetPreferenceKey: PreferenceKey {
 }
 
 private struct LibraryScrollOffsetTrackerModifier: ViewModifier {
-    let onChange: (CGFloat) -> Void
+    let onChange: (Bool) -> Void
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content
-                .onScrollGeometryChange(for: CGFloat.self) { geo in
-                    max(0, geo.contentOffset.y + geo.contentInsets.top)
-                } action: { _, newOffset in
-                    onChange(newOffset)
+                .onScrollGeometryChange(for: Bool.self) { geo in
+                    (geo.contentOffset.y + geo.contentInsets.top) > 8
+                } action: { _, isScrolled in
+                    onChange(isScrolled)
                 }
         } else {
             content
                 .coordinateSpace(name: "libraryScrollSpace")
                 .onPreferenceChange(LibraryScrollOffsetPreferenceKey.self) { offset in
-                    onChange(max(0, offset))
+                    onChange(offset > 8)
                 }
         }
     }
@@ -443,12 +443,11 @@ struct GameLibraryView: View {
         scrolledConsoles.contains(selectedConsole)
     }
 
-    private func updateScrollState(for console: LibraryConsoleTab, offset: CGFloat) {
-        let shouldShow = offset > 8
+    private func updateScrollState(for console: LibraryConsoleTab, isScrolled: Bool) {
         let isCurrentlyShown = scrolledConsoles.contains(console)
-        guard shouldShow != isCurrentlyShown else { return }
+        guard isScrolled != isCurrentlyShown else { return }
         withAnimation(.easeInOut(duration: 0.2)) {
-            if shouldShow {
+            if isScrolled {
                 scrolledConsoles.insert(console)
             } else {
                 scrolledConsoles.remove(console)
@@ -456,35 +455,33 @@ struct GameLibraryView: View {
         }
     }
 
-    private func topScrollEdgeScrim(height: CGFloat) -> some View {
-        ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .mask(
-                    LinearGradient(
-                        colors: [Color.black, Color.black.opacity(0.75), Color.clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-
+    private var topScrollEdgeScrim: some View {
+        ZStack(alignment: .top) {
             LinearGradient(
                 colors: [
-                    Color(UIColor.systemBackground).opacity(0.92),
-                    Color(UIColor.systemBackground).opacity(0.55),
-                    Color(UIColor.systemBackground).opacity(0.0)
+                    Color(UIColor.systemGroupedBackground),
+                    Color(UIColor.systemGroupedBackground).opacity(0.75),
+                    Color(UIColor.systemGroupedBackground).opacity(0.0)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
+            .frame(height: 28)
+
+            LinearGradient(
+                colors: [
+                    Color.black.opacity(envColorScheme == .dark ? 0.36 : 0.08),
+                    Color.clear
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 12)
         }
-        .frame(height: height)
-        .frame(maxWidth: .infinity)
-        .shadow(color: Color.black.opacity(0.22), radius: 8, x: 0, y: 4)
+        .frame(maxWidth: .infinity, alignment: .top)
         .opacity(isTopBarScrolled ? 1 : 0)
         .animation(.easeInOut(duration: 0.2), value: isTopBarScrolled)
         .allowsHitTesting(false)
-        .ignoresSafeArea(edges: .top)
     }
 
     private func launchGame(_ game: GameItem, initialSaveSlot: Int? = nil) {
@@ -512,12 +509,11 @@ struct GameLibraryView: View {
                 emptyState
             } else {
                 GeometryReader { proxy in
-                    let topInset = proxy.safeAreaInsets.top
                     let bottomInset = proxy.safeAreaInsets.bottom
 
                     TabView(selection: $selectedConsole) {
                         ForEach(availableConsoles) { console in
-                            consolePage(for: console, topInset: topInset, bottomInset: bottomInset)
+                            consolePage(for: console, bottomInset: bottomInset)
                                 .clipped()
                                 .tag(console)
                         }
@@ -526,9 +522,9 @@ struct GameLibraryView: View {
                     .toolbar(.hidden, for: .tabBar)
                     .toolbar(.hidden, for: .bottomBar)
                     .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
-                    .ignoresSafeArea(edges: [.top, .bottom])
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .overlay(alignment: .top) {
-                        topScrollEdgeScrim(height: topInset + 18)
+                        topScrollEdgeScrim
                     }
                 }
             }
@@ -549,11 +545,11 @@ struct GameLibraryView: View {
     }
 
     @ViewBuilder
-    private func consolePage(for console: LibraryConsoleTab, topInset: CGFloat, bottomInset: CGFloat) -> some View {
+    private func consolePage(for console: LibraryConsoleTab, bottomInset: CGFloat) -> some View {
         let pageGames = games(for: console)
 
         if !viewModel.searchText.isEmpty && pageGames.isEmpty {
-            noResultsState(topInset: topInset)
+            noResultsState
         } else if pageGames.isEmpty {
             emptyConsoleState(for: console)
         } else {
@@ -576,12 +572,16 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, 72)
+                .padding(.top, 16)
                 .padding(.bottom, max(bottomInset + 72, 96))
             }
-            .modifier(LibraryScrollOffsetTrackerModifier { offset in
-                updateScrollState(for: console, offset: offset)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .modifier(LibraryScrollOffsetTrackerModifier { isScrolled in
+                updateScrollState(for: console, isScrolled: isScrolled)
             })
+            .onDisappear {
+                updateScrollState(for: console, isScrolled: false)
+            }
         }
     }
 
@@ -810,7 +810,7 @@ struct GameLibraryView: View {
     }
 
     // MARK: – No Results State
-    private func noResultsState(topInset: CGFloat) -> some View {
+    private var noResultsState: some View {
         VStack(spacing: 14) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 52))
@@ -828,7 +828,7 @@ struct GameLibraryView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 32)
-        .padding(.top, topInset + 56)
+        .padding(.top, 48)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
