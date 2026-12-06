@@ -141,47 +141,120 @@ struct EmulatorView: View {
                     }
                 }
 
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     if verticalSizeClass == .regular {
-                        // Portrait: Minimal icons grouped cleanly inside a single capsule
-                        Button {
-                            engine.setPaused(!engine.isPaused)
-                        } label: {
-                            Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
-                                .font(.title3)
-                        }
-                        .tint(.white)
-
-                        Button {
-                            withAnimation { isTopBarVisible = false }
-                        } label: {
-                            Image(systemName: "chevron.up")
-                                .font(.title3)
-                        }
-                        .tint(.white)
-
-                        Button(role: .destructive) {
-                            engine.setPaused(true)
-                            showingExitConfirmation = true
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.title3)
-                                .foregroundStyle(.red)
-                        }
-
-                        Menu {
+                        // Portrait: Compact icons grouped inside a single capsule
+                        HStack(spacing: 6) {
                             Button {
-                                engine.setPaused(true)
-                                showingRestartConfirmation = true
+                                engine.setPaused(!engine.isPaused)
                             } label: {
-                                Label {
-                                    Text(NSLocalizedString("emulator.reset", comment: ""))
-                                        .font(.body.weight(.bold))
-                                        .foregroundStyle(.white)
-                                } icon: {
-                                    Image(uiImage: whiteMenuIcon("arrow.counterclockwise"))
-                                }
+                                Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                withAnimation { isTopBarVisible = false }
+                            } label: {
+                                Image(systemName: "chevron.up")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button(role: .destructive) {
+                                engine.setPaused(true)
+                                showingExitConfirmation = true
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.red)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Menu {
+                                Button {
+                                    engine.setPaused(true)
+                                    showingRestartConfirmation = true
+                                } label: {
+                                    Label {
+                                        Text(NSLocalizedString("emulator.reset", comment: ""))
+                                            .font(.body.weight(.bold))
+                                            .foregroundStyle(.white)
+                                    } icon: {
+                                        Image(uiImage: whiteMenuIcon("arrow.counterclockwise"))
+                                    }
+                                }
+                                Button {
+                                    engine.setPaused(true)
+                                    isSaveManagerPresented = true
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        isTopBarVisible = false
+                                    }
+                                } label: {
+                                    Label {
+                                        Text(NSLocalizedString("emulator.save_state", comment: ""))
+                                            .font(.body.weight(.bold))
+                                            .foregroundStyle(.white)
+                                    } icon: {
+                                        Image(uiImage: whiteMenuIcon("tray.and.arrow.down.fill"))
+                                    }
+                                }
+                                Button {
+                                    takeScreenshot()
+                                } label: {
+                                    Label {
+                                        Text(NSLocalizedString("emulator.screenshot", comment: ""))
+                                            .font(.body.weight(.bold))
+                                            .foregroundStyle(.white)
+                                    } icon: {
+                                        Image(uiImage: whiteMenuIcon("camera.fill"))
+                                    }
+                                }
+                                Button(role: .destructive) {
+                                    engine.setPaused(true)
+                                    showingExitConfirmation = true
+                                } label: {
+                                    Label {
+                                        Text(LocalizationHelper.string("emulator.exit", default: "Exit Game"))
+                                            .font(.body.weight(.bold))
+                                            .foregroundStyle(.red)
+                                    } icon: {
+                                        Image(uiImage: whiteMenuIcon("xmark.circle"))
+                                    }
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .tint(.white)
+                            .environment(\.colorScheme, .dark)
+                        }
+                        .padding(.horizontal, 4)
+                    } else {
+                        // Landscape: Compact icons grouped inside a single capsule
+                        HStack(spacing: 6) {
+                            Button {
+                                engine.setPaused(!engine.isPaused)
+                            } label: {
+                                Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
                             Button {
                                 engine.setPaused(true)
                                 isSaveManagerPresented = true
@@ -189,99 +262,61 @@ struct EmulatorView: View {
                                     isTopBarVisible = false
                                 }
                             } label: {
-                                Label {
-                                    Text(NSLocalizedString("emulator.save_state", comment: ""))
-                                        .font(.body.weight(.bold))
-                                        .foregroundStyle(.white)
-                                } icon: {
-                                    Image(uiImage: whiteMenuIcon("tray.and.arrow.down.fill"))
-                                }
+                                Image(systemName: "tray.and.arrow.down")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+
                             Button {
                                 takeScreenshot()
                             } label: {
-                                Label {
-                                    Text(NSLocalizedString("emulator.screenshot", comment: ""))
-                                        .font(.body.weight(.bold))
-                                        .foregroundStyle(.white)
-                                } icon: {
-                                    Image(uiImage: whiteMenuIcon("camera.fill"))
-                                }
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                engine.setPaused(true)
+                                showingRestartConfirmation = true
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                withAnimation { isTopBarVisible = false }
+                            } label: {
+                                Image(systemName: "chevron.up")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
                             Button(role: .destructive) {
                                 engine.setPaused(true)
                                 showingExitConfirmation = true
                             } label: {
-                                Label {
-                                    Text(LocalizationHelper.string("emulator.exit", default: "Exit Game"))
-                                        .font(.body.weight(.bold))
-                                        .foregroundStyle(.red)
-                                } icon: {
-                                    Image(uiImage: whiteMenuIcon("xmark.circle"))
-                                }
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.red)
+                                    .frame(width: 26, height: 28)
+                                    .contentShape(Rectangle())
                             }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
-                                .font(.title3)
-                                .foregroundStyle(.white)
+                            .buttonStyle(.plain)
                         }
-                        .tint(.white)
-                        .environment(\.colorScheme, .dark)
-                    } else {
-                        // Landscape: All icons
-                        Button {
-                            engine.setPaused(!engine.isPaused)
-                        } label: {
-                            Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
-                                .font(.title3)
-                        }
-                        .tint(.white)
-
-                        Button {
-                            engine.setPaused(true)
-                            isSaveManagerPresented = true
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                isTopBarVisible = false
-                            }
-                        } label: {
-                            Image(systemName: "tray.and.arrow.down")
-                                .font(.title3)
-                        }
-                        .tint(.white)
-
-                        Button {
-                            takeScreenshot()
-                        } label: {
-                            Image(systemName: "camera.fill")
-                                .font(.title3)
-                        }
-                        .tint(.white)
-
-                        Button {
-                            engine.setPaused(true)
-                            showingRestartConfirmation = true
-                        } label: {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.title3)
-                        }
-                        .tint(.white)
-
-                        Button {
-                            withAnimation { isTopBarVisible = false }
-                        } label: {
-                            Image(systemName: "chevron.up")
-                                .font(.title3)
-                        }
-                        .tint(.white)
-
-                        Button(role: .destructive) {
-                            engine.setPaused(true)
-                            showingExitConfirmation = true
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.title3)
-                                .foregroundStyle(.red)
-                        }
+                        .padding(.horizontal, 4)
                     }
                 }
             }
