@@ -143,15 +143,15 @@ struct EmulatorView: View {
 
                 ToolbarItem(placement: .topBarTrailing) {
                     if verticalSizeClass == .regular {
-                        // Portrait: Compact icons grouped inside a single capsule
-                        HStack(spacing: 6) {
+                        // Portrait: Spacious, balanced icons inside Liquid Glass capsule
+                        HStack(alignment: .center, spacing: 4) {
                             Button {
                                 engine.setPaused(!engine.isPaused)
                             } label: {
                                 Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.white)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -160,9 +160,9 @@ struct EmulatorView: View {
                                 withAnimation { isTopBarVisible = false }
                             } label: {
                                 Image(systemName: "chevron.up")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.white)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -172,9 +172,9 @@ struct EmulatorView: View {
                                 showingExitConfirmation = true
                             } label: {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.red)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -232,25 +232,25 @@ struct EmulatorView: View {
                                 }
                             } label: {
                                 Image(systemName: "ellipsis.circle")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.white)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .tint(.white)
                             .environment(\.colorScheme, .dark)
                         }
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, 6)
                     } else {
-                        // Landscape: Compact icons grouped inside a single capsule
-                        HStack(spacing: 6) {
+                        // Landscape: Spacious, balanced 6-icon Liquid Glass capsule
+                        HStack(alignment: .center, spacing: 4) {
                             Button {
                                 engine.setPaused(!engine.isPaused)
                             } label: {
                                 Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.white)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -263,9 +263,9 @@ struct EmulatorView: View {
                                 }
                             } label: {
                                 Image(systemName: "tray.and.arrow.down")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.white)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -274,9 +274,9 @@ struct EmulatorView: View {
                                 takeScreenshot()
                             } label: {
                                 Image(systemName: "camera.fill")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.white)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -286,9 +286,9 @@ struct EmulatorView: View {
                                 showingRestartConfirmation = true
                             } label: {
                                 Image(systemName: "arrow.counterclockwise")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.white)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -297,9 +297,9 @@ struct EmulatorView: View {
                                 withAnimation { isTopBarVisible = false }
                             } label: {
                                 Image(systemName: "chevron.up")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.white)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -309,14 +309,14 @@ struct EmulatorView: View {
                                 showingExitConfirmation = true
                             } label: {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.red)
-                                    .frame(width: 26, height: 28)
+                                    .frame(width: 36, height: 36)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, 6)
                     }
                 }
             }
