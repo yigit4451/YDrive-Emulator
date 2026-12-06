@@ -143,35 +143,6 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
     }
 }
 
-private struct LibraryScrollOffsetPreferenceKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
-private struct LibraryScrollOffsetTrackerModifier: ViewModifier {
-    let onChange: (Bool) -> Void
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content
-                .onScrollGeometryChange(for: Bool.self) { geo in
-                    (geo.contentOffset.y + geo.contentInsets.top) > 8
-                } action: { _, isScrolled in
-                    onChange(isScrolled)
-                }
-        } else {
-            content
-                .coordinateSpace(name: "libraryScrollSpace")
-                .onPreferenceChange(LibraryScrollOffsetPreferenceKey.self) { offset in
-                    onChange(offset > 8)
-                }
-        }
-    }
-}
-
 struct GameLibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var envColorScheme
@@ -186,7 +157,6 @@ struct GameLibraryView: View {
     @State private var selectedConsole: LibraryConsoleTab = .all
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
-    @State private var scrolledConsoles: Set<LibraryConsoleTab> = []
 
     @State private var showingRenameAlert = false
     @State private var renameTarget: GameItem?
@@ -246,32 +216,7 @@ struct GameLibraryView: View {
     var body: some View {
         NavigationStack {
             mainContent
-                .navigationTitle(selectedConsole.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(.hidden, for: .navigationBar)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button {
-                            showingSettings = true
-                        } label: {
-                            Image(systemName: "gearshape")
-                                .font(.title3.weight(.medium))
-                        }
-                        .tint(Color.accentColor)
-                        .accessibilityLabel(NSLocalizedString("settings", comment: ""))
-                    }
-
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            viewModel.isFilePickerPresented = true
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.title3.weight(.bold))
-                        }
-                        .tint(Color.accentColor)
-                        .accessibilityLabel(Text(NSLocalizedString("library.add_rom", comment: "")))
-                    }
-                }
+                .toolbar(.hidden, for: .navigationBar)
             .fileImporter(
                     isPresented: $viewModel.isFilePickerPresented,
                     allowedContentTypes: romUTTypes.isEmpty ? [.data] : romUTTypes,
@@ -439,49 +384,47 @@ struct GameLibraryView: View {
         }
     }
 
-    private var isTopBarScrolled: Bool {
-        scrolledConsoles.contains(selectedConsole)
-    }
+    private var topHeaderBar: some View {
+        ZStack {
+            Text(selectedConsole.title)
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .padding(.horizontal, 64)
 
-    private func updateScrollState(for console: LibraryConsoleTab, isScrolled: Bool) {
-        let isCurrentlyShown = scrolledConsoles.contains(console)
-        guard isScrolled != isCurrentlyShown else { return }
-        withAnimation(.easeInOut(duration: 0.2)) {
-            if isScrolled {
-                scrolledConsoles.insert(console)
-            } else {
-                scrolledConsoles.remove(console)
+            HStack {
+                Button {
+                    showingSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .modifier(DockLiquidGlassCircleModifier())
+                .accessibilityLabel(NSLocalizedString("settings", comment: ""))
+
+                Spacer(minLength: 0)
+
+                Button {
+                    viewModel.isFilePickerPresented = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .modifier(DockLiquidGlassCircleModifier())
+                .accessibilityLabel(Text(NSLocalizedString("library.add_rom", comment: "")))
             }
         }
-    }
-
-    private var topScrollEdgeScrim: some View {
-        ZStack(alignment: .top) {
-            LinearGradient(
-                colors: [
-                    Color(UIColor.systemGroupedBackground),
-                    Color(UIColor.systemGroupedBackground).opacity(0.75),
-                    Color(UIColor.systemGroupedBackground).opacity(0.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 28)
-
-            LinearGradient(
-                colors: [
-                    Color.black.opacity(envColorScheme == .dark ? 0.36 : 0.08),
-                    Color.clear
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 12)
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
-        .opacity(isTopBarScrolled ? 1 : 0)
-        .animation(.easeInOut(duration: 0.2), value: isTopBarScrolled)
-        .allowsHitTesting(false)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 4)
     }
 
     private func launchGame(_ game: GameItem, initialSaveSlot: Int? = nil) {
@@ -504,29 +447,25 @@ struct GameLibraryView: View {
 
     @ViewBuilder
     private var mainContent: some View {
-        Group {
+        VStack(spacing: 0) {
+            topHeaderBar
+
             if viewModel.games.isEmpty {
                 emptyState
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                GeometryReader { proxy in
-                    let bottomInset = proxy.safeAreaInsets.bottom
-
-                    TabView(selection: $selectedConsole) {
-                        ForEach(availableConsoles) { console in
-                            consolePage(for: console, bottomInset: bottomInset)
-                                .clipped()
-                                .tag(console)
-                        }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    .toolbar(.hidden, for: .tabBar)
-                    .toolbar(.hidden, for: .bottomBar)
-                    .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
-                    .ignoresSafeArea(.container, edges: .bottom)
-                    .overlay(alignment: .top) {
-                        topScrollEdgeScrim
+                TabView(selection: $selectedConsole) {
+                    ForEach(availableConsoles) { console in
+                        consolePage(for: console)
+                            .clipped()
+                            .tag(console)
                     }
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .toolbar(.hidden, for: .tabBar)
+                .toolbar(.hidden, for: .bottomBar)
+                .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
+                .ignoresSafeArea(.container, edges: .bottom)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -545,7 +484,7 @@ struct GameLibraryView: View {
     }
 
     @ViewBuilder
-    private func consolePage(for console: LibraryConsoleTab, bottomInset: CGFloat) -> some View {
+    private func consolePage(for console: LibraryConsoleTab) -> some View {
         let pageGames = games(for: console)
 
         if !viewModel.searchText.isEmpty && pageGames.isEmpty {
@@ -555,17 +494,6 @@ struct GameLibraryView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if #unavailable(iOS 18.0) {
-                        GeometryReader { geo in
-                            Color.clear
-                                .preference(
-                                    key: LibraryScrollOffsetPreferenceKey.self,
-                                    value: -geo.frame(in: .named("libraryScrollSpace")).minY
-                                )
-                        }
-                        .frame(height: 0)
-                    }
-
                     if viewMode == "grid" {
                         gameGrid(games: pageGames)
                     } else {
@@ -573,14 +501,7 @@ struct GameLibraryView: View {
                     }
                 }
                 .padding(.top, 16)
-                .padding(.bottom, max(bottomInset + 72, 96))
-            }
-            .contentMargins(.top, 0, for: .scrollContent)
-            .modifier(LibraryScrollOffsetTrackerModifier { isScrolled in
-                updateScrollState(for: console, isScrolled: isScrolled)
-            })
-            .onDisappear {
-                updateScrollState(for: console, isScrolled: false)
+                .padding(.bottom, 112)
             }
         }
     }
