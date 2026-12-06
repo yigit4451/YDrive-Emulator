@@ -398,14 +398,11 @@ struct GameLibraryView: View {
                     showingSettings = true
                 } label: {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 42, height: 42)
-                        .contentShape(Circle())
+                        .font(.title3.weight(.medium))
                 }
-                .buttonStyle(.plain)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .tint(Color.accentColor)
                 .accessibilityLabel(NSLocalizedString("settings", comment: ""))
 
                 Spacer(minLength: 0)
@@ -414,14 +411,11 @@ struct GameLibraryView: View {
                     viewModel.isFilePickerPresented = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 42, height: 42)
-                        .contentShape(Circle())
+                        .font(.title3.weight(.bold))
                 }
-                .buttonStyle(.plain)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .tint(Color.accentColor)
                 .accessibilityLabel(Text(NSLocalizedString("library.add_rom", comment: "")))
             }
         }
@@ -582,14 +576,10 @@ struct GameLibraryView: View {
                     // Right: Independent 46x46 Circular Liquid Glass Close Button
                     Button(action: closeSearch) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(envColorScheme == .dark ? .white : .primary)
-                            .frame(width: 42, height: 42)
-                            .contentShape(Circle())
+                            .font(.title3.weight(.medium))
                     }
-                    .buttonStyle(.plain)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
                     .highPriorityGesture(
                         TapGesture().onEnded {
                             closeSearch()
@@ -610,14 +600,11 @@ struct GameLibraryView: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     Image(systemName: viewMode == "grid" ? "list.bullet" : "square.grid.2x2")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 42, height: 42)
-                        .contentShape(Circle())
+                        .font(.title3.weight(.medium))
                 }
-                .buttonStyle(.plain)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .tint(Color.accentColor)
                 .accessibilityLabel(viewMode == "grid" ? Text(NSLocalizedString("library.list_view", comment: "")) : Text(NSLocalizedString("library.grid_view", comment: "")))
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
 
@@ -671,14 +658,11 @@ struct GameLibraryView: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 42, height: 42)
-                        .contentShape(Circle())
+                        .font(.title3.weight(.medium))
                 }
-                .buttonStyle(.plain)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.75))
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .tint(Color.accentColor)
                 .accessibilityLabel(LocalizationHelper.string("search", default: "Search..."))
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
