@@ -98,19 +98,19 @@ struct SaveManagerView: View {
                 } else {
                     LazyVGrid(columns: gridColumns, alignment: .leading, spacing: isLandscapeOrWide ? 16 : 14) {
                         ForEach(savedSlots) { item in
-                            saveCard(item: item)
-                                .overlay {
-                                    Menu {
-                                        saveSlotMenuActions(for: item)
-                                    } label: {
-                                        Rectangle()
-                                            .fill(Color.black.opacity(0.001))
-                                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    }
-                                    .accessibilityLabel(item.displayTitle)
-                                }
-                                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            Button {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                loadState(slot: item.slot)
+                            } label: {
+                                saveCard(item: item)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(item.displayTitle)
+                            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .contextMenu {
+                                saveSlotMenuActions(for: item)
+                            }
                         }
                     }
                     .padding(.horizontal, isLandscapeOrWide ? 24 : 16)
