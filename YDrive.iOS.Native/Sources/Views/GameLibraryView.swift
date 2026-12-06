@@ -398,7 +398,7 @@ struct GameLibraryView: View {
                     showingSettings = true
                 } label: {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -582,7 +582,7 @@ struct GameLibraryView: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(envColorScheme == .dark ? .white : .primary)
-                            .frame(width: 46, height: 46)
+                            .frame(width: 44, height: 44)
                             .contentShape(Circle())
                     }
                     .buttonStyle(.glass)
@@ -609,7 +609,7 @@ struct GameLibraryView: View {
                     Image(systemName: viewMode == "grid" ? "list.bullet" : "square.grid.2x2")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.glass)
@@ -669,7 +669,7 @@ struct GameLibraryView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.glass)

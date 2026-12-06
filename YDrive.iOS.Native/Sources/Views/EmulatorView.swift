@@ -1051,7 +1051,7 @@ struct OnScreenControlsView: View {
                     let startX = w / 2
                     let startY = h - safeBottom - 16 - (startVisualH / 2)
                     let startCenter = CGPoint(x: startX, y: startY)
-                    let modeCenter  = CGPoint(x: startX + startVisualW * 0.8, y: startY)
+                    let modeCenter  = CGPoint(x: startX + startVisualW * 0.85 + 12, y: startY)
                     
                     return (dpadCenter, aCenter, bCenter, cCenter, startCenter, modeCenter)
                 } else {
@@ -1060,7 +1060,7 @@ struct OnScreenControlsView: View {
                     let startX = w / 2
                     let startY = h - padBottom - (startVisualH / 2)
                     let startCenter = CGPoint(x: startX, y: startY)
-                    let modeCenter  = CGPoint(x: startX + startVisualW * 0.8, y: startY)
+                    let modeCenter  = CGPoint(x: startX + startVisualW * 0.85 + 12, y: startY)
 
                     let controlsBaseY = startY - (startVisualH / 2) - 24
 
