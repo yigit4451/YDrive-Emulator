@@ -95,7 +95,7 @@ struct EmulatorView: View {
                                             .truncationMode(.tail)
                                     }
                                     .padding(.horizontal, 16)
-                                    .padding(.vertical, 12)
+                                    .padding(.vertical, 8)
                                 }
                                 .buttonStyle(.plain)
                                 .glassEffect(.regular, in: Capsule())
@@ -342,10 +342,10 @@ struct EmulatorView: View {
                     engine.setPaused(!engine.isPaused)
                 } label: {
                     Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -356,10 +356,10 @@ struct EmulatorView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.up")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -369,10 +369,10 @@ struct EmulatorView: View {
                     showingExitConfirmation = true
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.red)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -430,16 +430,16 @@ struct EmulatorView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .tint(.white)
                 .environment(\.colorScheme, .dark)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 11)
             .glassEffect(.regular, in: Capsule())
         } else {
             // Landscape: Spacious 6-icon Liquid Glass capsule (22pt icon spacing, 20x12 outer padding)
@@ -448,10 +448,10 @@ struct EmulatorView: View {
                     engine.setPaused(!engine.isPaused)
                 } label: {
                     Image(systemName: engine.isPaused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -464,10 +464,10 @@ struct EmulatorView: View {
                     }
                 } label: {
                     Image(systemName: "tray.and.arrow.down")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -476,10 +476,10 @@ struct EmulatorView: View {
                     takeScreenshot()
                 } label: {
                     Image(systemName: "camera.fill")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -489,10 +489,10 @@ struct EmulatorView: View {
                     showingRestartConfirmation = true
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -503,10 +503,10 @@ struct EmulatorView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.up")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -516,15 +516,15 @@ struct EmulatorView: View {
                     showingExitConfirmation = true
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.red)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 11)
             .glassEffect(.regular, in: Capsule())
         }
     }

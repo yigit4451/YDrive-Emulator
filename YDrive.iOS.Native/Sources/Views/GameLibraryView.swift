@@ -116,7 +116,8 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content
-                .glassEffect(.regular.interactive(), in: Circle())
+                .glassEffect(.regular.tint(Color.white.opacity(0.14)).interactive(), in: Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8))
         } else {
             fallbackContent(content)
         }
