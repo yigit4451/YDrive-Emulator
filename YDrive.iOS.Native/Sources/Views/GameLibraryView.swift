@@ -403,8 +403,8 @@ struct GameLibraryView: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .modifier(DockLiquidGlassCircleModifier())
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .accessibilityLabel(NSLocalizedString("settings", comment: ""))
 
                 Spacer(minLength: 0)
@@ -418,8 +418,8 @@ struct GameLibraryView: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .modifier(DockLiquidGlassCircleModifier())
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .accessibilityLabel(Text(NSLocalizedString("library.add_rom", comment: "")))
             }
         }
@@ -585,8 +585,8 @@ struct GameLibraryView: View {
                             .frame(width: 46, height: 46)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
-                    .modifier(DockLiquidGlassCircleModifier())
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
                     .highPriorityGesture(
                         TapGesture().onEnded {
                             closeSearch()
@@ -612,8 +612,8 @@ struct GameLibraryView: View {
                         .frame(width: 46, height: 46)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .modifier(DockLiquidGlassCircleModifier())
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .accessibilityLabel(viewMode == "grid" ? Text(NSLocalizedString("library.list_view", comment: "")) : Text(NSLocalizedString("library.grid_view", comment: "")))
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
 
@@ -672,8 +672,8 @@ struct GameLibraryView: View {
                         .frame(width: 46, height: 46)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .modifier(DockLiquidGlassCircleModifier())
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .accessibilityLabel(LocalizationHelper.string("search", default: "Search..."))
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
             }

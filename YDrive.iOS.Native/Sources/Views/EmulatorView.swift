@@ -96,6 +96,7 @@ struct EmulatorView: View {
                                     }
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 8)
+                                    .frame(height: 36)
                                 }
                                 .buttonStyle(.plain)
                                 .glassEffect(.regular, in: Capsule())
@@ -440,6 +441,7 @@ struct EmulatorView: View {
                 .environment(\.colorScheme, .dark)
             }
             .padding(.horizontal, 11)
+            .frame(height: 36)
             .glassEffect(.regular, in: Capsule())
         } else {
             // Landscape: Spacious 6-icon Liquid Glass capsule (22pt icon spacing, 20x12 outer padding)
@@ -525,6 +527,7 @@ struct EmulatorView: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 11)
+            .frame(height: 36)
             .glassEffect(.regular, in: Capsule())
         }
     }
