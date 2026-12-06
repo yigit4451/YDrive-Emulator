@@ -204,6 +204,10 @@
 "saves.no_preview" = "Нет превью";
 "saves.load" = "Загрузить";
 "saves.overwrite" = "Перезаписать";
+"saves.overwrite_confirm_title" = "Перезаписать сохранение?";
+"saves.overwrite_confirm_message" = "Текущий прогресс перезапишет «%@».";
+"saves.rename_title" = "Переименовать сохранение";
+"saves.rename_placeholder" = "Название сохранения";
 "saves.new" = "Новое сохранение";
 "saves.delete_confirm" = "Вы уверены, что хотите удалить это сохранение?";
 "share.preparing" = "Подготовка...";

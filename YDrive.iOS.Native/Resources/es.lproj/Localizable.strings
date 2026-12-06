@@ -204,6 +204,10 @@
 "saves.no_preview" = "Sin vista previa";
 "saves.load" = "Cargar";
 "saves.overwrite" = "Sobrescribir";
+"saves.overwrite_confirm_title" = "¿Sobrescribir partida?";
+"saves.overwrite_confirm_message" = "El progreso actual sobrescribirá \"%@\".";
+"saves.rename_title" = "Renombrar partida";
+"saves.rename_placeholder" = "Nombre del guardado";
 "saves.new" = "Nuevo guardado";
 "saves.delete_confirm" = "¿Estás seguro de que deseas eliminar esta partida guardada?";
 "share.preparing" = "Preparando...";

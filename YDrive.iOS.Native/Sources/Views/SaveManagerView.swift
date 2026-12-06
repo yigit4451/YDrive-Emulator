@@ -3,9 +3,17 @@ import SwiftUI
 struct SaveSlotItem: Identifiable, Sendable {
     let id: Int
     let slot: Int
+    let customTitle: String?
     let date: Date
     let thumbnail: UIImage?
     let coreInfo: String?
+
+    var displayTitle: String {
+        if let custom = customTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return LocalizationHelper.format("saves.slot", Int64(slot + 1))
+    }
 }
 
 struct SaveManagerView: View {
@@ -17,6 +25,11 @@ struct SaveManagerView: View {
     @State private var savedSlots: [SaveSlotItem] = []
     @State private var slotToDelete: Int?
     @State private var showingDeleteAlert = false
+    @State private var itemToOverwrite: SaveSlotItem?
+    @State private var showingOverwriteAlert = false
+    @State private var itemToRename: SaveSlotItem?
+    @State private var renameText = ""
+    @State private var showingRenameAlert = false
     @State private var isSaving = false
     @State private var isLoading = true
 
@@ -85,18 +98,19 @@ struct SaveManagerView: View {
                 } else {
                     LazyVGrid(columns: gridColumns, alignment: .leading, spacing: isLandscapeOrWide ? 16 : 14) {
                         ForEach(savedSlots) { item in
-                            Button {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                loadState(slot: item.slot)
-                            } label: {
-                                saveCard(item: item)
-                            }
-                            .buttonStyle(.plain)
-                            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .contextMenu {
-                                saveSlotMenuActions(for: item)
-                            }
+                            saveCard(item: item)
+                                .overlay {
+                                    Menu {
+                                        saveSlotMenuActions(for: item)
+                                    } label: {
+                                        Rectangle()
+                                            .fill(Color.black.opacity(0.001))
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    }
+                                    .accessibilityLabel(item.displayTitle)
+                                }
+                                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                     }
                     .padding(.horizontal, isLandscapeOrWide ? 24 : 16)
@@ -167,6 +181,42 @@ struct SaveManagerView: View {
                 }
             }
         }
+        .alert(
+            LocalizationHelper.string("saves.overwrite_confirm_title", default: "Overwrite Save?"),
+            isPresented: $showingOverwriteAlert
+        ) {
+            Button(LocalizationHelper.string("cancel", default: "Cancel"), role: .cancel) {
+                itemToOverwrite = nil
+            }
+            Button(LocalizationHelper.string("saves.overwrite", default: "Overwrite")) {
+                if let target = itemToOverwrite {
+                    overwriteSave(slot: target.slot)
+                }
+                itemToOverwrite = nil
+            }
+        } message: {
+            if let target = itemToOverwrite {
+                Text(LocalizationHelper.format("saves.overwrite_confirm_message", target.displayTitle))
+            }
+        }
+        .alert(
+            LocalizationHelper.string("saves.rename_title", default: "Rename Save"),
+            isPresented: $showingRenameAlert
+        ) {
+            TextField(
+                LocalizationHelper.string("saves.rename_placeholder", default: "Save name"),
+                text: $renameText
+            )
+            Button(LocalizationHelper.string("save", default: "Save")) {
+                if let target = itemToRename {
+                    renameSave(slot: target.slot, newTitle: renameText)
+                }
+                itemToRename = nil
+            }
+            Button(LocalizationHelper.string("cancel", default: "Cancel"), role: .cancel) {
+                itemToRename = nil
+            }
+        }
     }
 
     @ViewBuilder
@@ -174,8 +224,25 @@ struct SaveManagerView: View {
         Button {
             loadState(slot: item.slot)
         } label: {
-            Label(NSLocalizedString("play", comment: ""), systemImage: "play.fill")
+            Label(LocalizationHelper.string("play", default: "Play"), systemImage: "play.fill")
         }
+
+        Button {
+            itemToOverwrite = item
+            showingOverwriteAlert = true
+        } label: {
+            Label(LocalizationHelper.string("saves.overwrite", default: "Overwrite"), systemImage: "arrow.triangle.2.circlepath")
+        }
+
+        Button {
+            itemToRename = item
+            renameText = item.displayTitle
+            showingRenameAlert = true
+        } label: {
+            Label(LocalizationHelper.string("rename", default: "Rename"), systemImage: "pencil")
+        }
+
+        Divider()
 
         Button(role: .destructive) {
             slotToDelete = item.slot
@@ -194,6 +261,7 @@ struct SaveManagerView: View {
 
                 if let img = item.thumbnail {
                     Image(uiImage: img)
+                        .renderingMode(.original)
                         .resizable()
                         .aspectRatio(4.0 / 3.0, contentMode: .fill)
                 } else {
@@ -212,37 +280,21 @@ struct SaveManagerView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .padding(8)
 
-            // Slot Details + Three-Dot Menu
-            HStack(alignment: .center, spacing: 6) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.slot == 0
-                         ? LocalizationHelper.string("library.auto_save", default: "Auto Save")
-                         : LocalizationHelper.format("saves.slot", Int64(item.slot)))
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+            // Slot Details
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.displayTitle)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
 
-                    HStack(spacing: 4) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                        Text(item.date, format: .dateTime.month().day().hour().minute())
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-
-                Spacer(minLength: 0)
-
-                Menu {
-                    saveSlotMenuActions(for: item)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 14, weight: .semibold))
+                HStack(spacing: 4) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 10))
                         .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
+                    Text(item.date, format: .dateTime.month().day().hour().minute())
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -337,10 +389,18 @@ struct SaveManagerView: View {
         }
     }
 
+    private func renameSave(slot: Int, newTitle: String) {
+        let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        engine.setSaveTitle(trimmed, for: gameFileName, slot: slot)
+        fetchAllSaves()
+    }
+
     private func addNewSave() {
         guard !isSaving else { return }
         isSaving = true
-        let nextSlot = (savedSlots.map(\.slot).max() ?? -1) + 1
+        let nextSlot = engine.nextAvailableSaveSlot(for: gameFileName)
+        engine.setSaveTitle(nil, for: gameFileName, slot: nextSlot)
         Task {
             let success = await engine.saveState(for: gameFileName, slot: nextSlot)
             await MainActor.run {
@@ -359,8 +419,8 @@ struct SaveManagerView: View {
             let gameURL = URL(fileURLWithPath: resolvedFileName)
             let gameDir = gameURL.deletingLastPathComponent()
             let extensions = isYdCore
-                ? ["_ydcore.state", "_ydcore.jpg", "_ydcore.png"]
-                : [".state", ".jpg", ".png"]
+                ? ["_ydcore.state", "_ydcore.jpg", "_ydcore.png", "_ydcore.title"]
+                : [".state", ".jpg", ".png", ".title"]
             for ext in extensions {
                 let fileURL = gameDir.appendingPathComponent("slot\(slot)\(ext)")
                 try? FileManager.default.removeItem(at: fileURL)
@@ -445,10 +505,12 @@ struct SaveManagerView: View {
             var items: [SaveSlotItem] = []
             for (slot, saveInfo) in rawSaves {
                 let thumbnail = await currentEngine.loadScreenshot(for: resolvedFileName, slot: slot)
+                let customTitle = await currentEngine.loadSaveTitle(for: resolvedFileName, slot: slot)
                 let coreTag = saveInfo.isYdCore ? "YD-Core" : "PicoDrive"
                 items.append(SaveSlotItem(
                     id: slot,
                     slot: slot,
+                    customTitle: customTitle,
                     date: saveInfo.date,
                     thumbnail: thumbnail,
                     coreInfo: coreTag

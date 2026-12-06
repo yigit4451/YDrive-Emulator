@@ -204,6 +204,10 @@
 "saves.no_preview" = "プレビューなし";
 "saves.load" = "ロード";
 "saves.overwrite" = "上書き";
+"saves.overwrite_confirm_title" = "セーブを上書きしますか？";
+"saves.overwrite_confirm_message" = "現在の進行状況で \"%@\" を上書きします。";
+"saves.rename_title" = "セーブの名前を変更";
+"saves.rename_placeholder" = "セーブ名";
 "saves.new" = "新しいセーブ";
 "saves.delete_confirm" = "このセーブデータを本当に削除しますか？";
 "share.preparing" = "準備中...";

@@ -310,7 +310,9 @@ struct EmulatorView: View {
             Button(LocalizationHelper.string("emulator.save_and_exit", default: "Save and Quit")) {
                 Task {
                     let resolvedPath = resolveRomPath(for: game.fileName)
-                    _ = await engine.saveState(for: resolvedPath, slot: 0)
+                    let nextSlot = engine.nextAvailableSaveSlot(for: resolvedPath)
+                    engine.setSaveTitle(nil, for: resolvedPath, slot: nextSlot)
+                    _ = await engine.saveState(for: resolvedPath, slot: nextSlot)
                     engine.stop()
                     dismiss()
                 }

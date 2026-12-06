@@ -40,7 +40,7 @@
 // Save Manager
 "saves.title" = "Kayıtlar";
 "saves.empty" = "Henüz kayıt yok";
-"saves.slot" = "Kayıt %lld";
+"saves.slot" = "Save Slot %lld";
 "saves.quick_load" = "Hızlı Yükle";
 
 // Emulator
@@ -204,6 +204,10 @@
 "saves.no_preview" = "Önizleme Yok";
 "saves.load" = "Yükle";
 "saves.overwrite" = "Üzerine Yaz";
+"saves.overwrite_confirm_title" = "Kaydın Üzerine Yazılsın mı?";
+"saves.overwrite_confirm_message" = "Mevcut oyun ilerlemesi \"%@\" kaydının üzerine yazılacak.";
+"saves.rename_title" = "Kaydı Yeniden Adlandır";
+"saves.rename_placeholder" = "Kayıt adı";
 "saves.new" = "Yeni Kayıt";
 "saves.delete_confirm" = "Kaydı silmek istediğinize emin misiniz?";
 "share.preparing" = "Hazırlanıyor...";

@@ -511,6 +511,99 @@ final class LibretroEmulatorEngine: ObservableObject {
         return stateURL.deletingPathExtension().appendingPathExtension("jpg")
     }
 
+    func saveTitleURL(for gameFileName: String, slot: Int) -> URL {
+        let stateURL = saveStateURL(for: gameFileName, slot: slot)
+        return stateURL.deletingPathExtension().appendingPathExtension("title")
+    }
+
+    func loadSaveTitle(for gameFileName: String, slot: Int) -> String? {
+        let primaryURL = saveTitleURL(for: gameFileName, slot: slot)
+        var candidates: [URL] = [primaryURL]
+
+        if activeCoreType == .picodrive {
+            let resolvedPath = resolveGameFilePath(gameFileName)
+            let gameDir = URL(fileURLWithPath: resolvedPath).deletingLastPathComponent()
+            candidates.append(gameDir.appendingPathComponent("slot\(slot).title"))
+            if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                let safeName = resolvedPath.replacingOccurrences(of: "/", with: "_")
+                candidates.append(docs.appendingPathComponent("Saves").appendingPathComponent("\(safeName)_slot\(slot).title"))
+            }
+        }
+
+        for url in candidates where FileManager.default.fileExists(atPath: url.path) {
+            if let raw = try? String(contentsOf: url, encoding: .utf8) {
+                let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    return trimmed
+                }
+            }
+        }
+        return nil
+    }
+
+    func setSaveTitle(_ title: String?, for gameFileName: String, slot: Int) {
+        let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let targetURL = saveTitleURL(for: gameFileName, slot: slot)
+
+        if trimmed.isEmpty {
+            try? FileManager.default.removeItem(at: targetURL)
+            let resolvedPath = resolveGameFilePath(gameFileName)
+            let gameDir = URL(fileURLWithPath: resolvedPath).deletingLastPathComponent()
+            let suffix = (activeCoreType == .ydCore) ? "_ydcore.title" : ".title"
+            try? FileManager.default.removeItem(at: gameDir.appendingPathComponent("slot\(slot)\(suffix)"))
+            if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                let safeName = resolvedPath.replacingOccurrences(of: "/", with: "_")
+                try? FileManager.default.removeItem(at: docs.appendingPathComponent("Saves").appendingPathComponent("\(safeName)_slot\(slot)\(suffix)"))
+            }
+        } else {
+            try? FileManager.default.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? trimmed.write(to: targetURL, atomically: true, encoding: .utf8)
+        }
+    }
+
+    func nextAvailableSaveSlot(for gameFileName: String) -> Int {
+        let resolvedPath = resolveGameFilePath(gameFileName)
+        let expectYdCore = (activeCoreType == .ydCore)
+        let gameDir = URL(fileURLWithPath: resolvedPath).deletingLastPathComponent()
+        var usedSlots = Set<Int>()
+
+        if let files = try? FileManager.default.contentsOfDirectory(atPath: gameDir.path) {
+            for file in files where file.hasPrefix("slot") {
+                let isYd = file.hasSuffix("_ydcore.state")
+                let isPico = file.hasSuffix(".state") && !isYd
+                guard (expectYdCore && isYd) || (!expectYdCore && isPico) else { continue }
+                let numStr = file
+                    .replacingOccurrences(of: "slot", with: "")
+                    .replacingOccurrences(of: "_ydcore.state", with: "")
+                    .replacingOccurrences(of: ".state", with: "")
+                if let slot = Int(numStr), slot >= 0 {
+                    usedSlots.insert(slot)
+                }
+            }
+        }
+
+        if !expectYdCore, let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let savesDir = docs.appendingPathComponent("Saves", isDirectory: true)
+            let safeName = resolvedPath.replacingOccurrences(of: "/", with: "_")
+            if let files = try? FileManager.default.contentsOfDirectory(atPath: savesDir.path) {
+                for file in files where file.hasPrefix("\(safeName)_slot") && file.hasSuffix(".state") && !file.hasSuffix("_ydcore.state") {
+                    let numStr = file
+                        .replacingOccurrences(of: "\(safeName)_slot", with: "")
+                        .replacingOccurrences(of: ".state", with: "")
+                    if let slot = Int(numStr), slot >= 0 {
+                        usedSlots.insert(slot)
+                    }
+                }
+            }
+        }
+
+        var candidate = 0
+        while usedSlots.contains(candidate) {
+            candidate += 1
+        }
+        return candidate
+    }
+
     func loadScreenshot(for gameFileName: String, slot: Int) -> UIImage? {
         let primaryJpg = screenshotURL(for: gameFileName, slot: slot)
         if FileManager.default.fileExists(atPath: primaryJpg.path),

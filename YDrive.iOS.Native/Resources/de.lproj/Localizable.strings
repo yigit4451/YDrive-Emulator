@@ -204,6 +204,10 @@
 "saves.no_preview" = "Keine Vorschau";
 "saves.load" = "Laden";
 "saves.overwrite" = "Überschreiben";
+"saves.overwrite_confirm_title" = "Speicherstand überschreiben?";
+"saves.overwrite_confirm_message" = "Der aktuelle Spielfortschritt überschreibt \"%@\".";
+"saves.rename_title" = "Speicherstand umbenennen";
+"saves.rename_placeholder" = "Name des Speicherstands";
 "saves.new" = "Neuer Speicherstand";
 "saves.delete_confirm" = "Möchten Sie diesen Speicherstand wirklich löschen?";
 "share.preparing" = "Vorbereitung...";
