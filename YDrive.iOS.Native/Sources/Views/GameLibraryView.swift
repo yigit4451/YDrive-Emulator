@@ -217,6 +217,8 @@ struct GameLibraryView: View {
     @AppStorage(CoreSettings.enableExperimentalKey) private var enableExperimentalCore = false
 
     @State private var selectedConsole: LibraryConsoleTab = .all
+    @State private var isScrubbingPages = false
+    @State private var pageCapsuleWidth: CGFloat = 0
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
 
@@ -718,7 +720,40 @@ struct GameLibraryView: View {
                 .animation(.spring(response: 0.32, dampingFraction: 0.8), value: selectedConsole)
                 .padding(.horizontal, 18)
                 .frame(height: 46)
+                .contentShape(Capsule())
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { newWidth in
+                    pageCapsuleWidth = newWidth
+                }
                 .modifier(DockLiquidGlassCapsuleModifier())
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            if !isScrubbingPages {
+                                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                    isScrubbingPages = true
+                                }
+                            }
+                            let totalPages = availableConsoles.count
+                            guard totalPages > 0, pageCapsuleWidth > 0 else { return }
+                            let progress = min(max(value.location.x / pageCapsuleWidth, 0), 0.9999)
+                            let targetIndex = min(max(Int(progress * Double(totalPages)), 0), totalPages - 1)
+                            let targetConsole = availableConsoles[targetIndex]
+                            if targetConsole != selectedConsole {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                                    selectedConsole = targetConsole
+                                }
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                        }
+                        .onEnded { _ in
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                isScrubbingPages = false
+                            }
+                        }
+                )
+                .scaleEffect(isScrubbingPages ? 1.06 : 1.0)
                 .transition(.opacity.combined(with: .scale(scale: 0.94)))
 
                 Spacer(minLength: 0)
