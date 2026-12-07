@@ -144,9 +144,71 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
     }
 }
 
+private struct ScrollEdgeMetrics: Equatable, Sendable {
+    let topProgress: Double
+    let bottomProgress: Double
+}
+
+private struct LibraryConsoleScrollPage<Content: View>: View {
+    let fadeColor: Color
+    @ViewBuilder let content: () -> Content
+    @State private var edgeMetrics = ScrollEdgeMetrics(topProgress: 0, bottomProgress: 0)
+
+    var body: some View {
+        ScrollView {
+            content()
+        }
+        .scrollEdgeEffectStyle(.soft, for: .vertical)
+        .onScrollGeometryChange(for: ScrollEdgeMetrics.self) { geo in
+            let topOffset = geo.contentOffset.y + geo.contentInsets.top
+            let remainingBottom = max(0, geo.contentSize.height - geo.visibleRect.maxY)
+            let isScrollable = geo.contentSize.height > geo.visibleRect.height + 4
+            let topProgress = min(max(topOffset / 24.0, 0), 1)
+            let bottomProgress = isScrollable ? min(max(remainingBottom / 24.0, 0), 1) : 0
+            return ScrollEdgeMetrics(
+                topProgress: (topProgress * 20).rounded() / 20,
+                bottomProgress: (bottomProgress * 20).rounded() / 20
+            )
+        } action: { _, newValue in
+            edgeMetrics = newValue
+        }
+        .overlay(alignment: .top) {
+            LinearGradient(
+                stops: [
+                    .init(color: fadeColor.opacity(0.92), location: 0.0),
+                    .init(color: fadeColor.opacity(0.55), location: 0.45),
+                    .init(color: fadeColor.opacity(0.0), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 36)
+            .opacity(edgeMetrics.topProgress)
+            .animation(.easeOut(duration: 0.12), value: edgeMetrics.topProgress)
+            .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottom) {
+            LinearGradient(
+                stops: [
+                    .init(color: fadeColor.opacity(0.0), location: 0.0),
+                    .init(color: fadeColor.opacity(0.55), location: 0.55),
+                    .init(color: fadeColor.opacity(0.95), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 92)
+            .opacity(edgeMetrics.bottomProgress)
+            .animation(.easeOut(duration: 0.12), value: edgeMetrics.bottomProgress)
+            .allowsHitTesting(false)
+        }
+    }
+}
+
 struct GameLibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var envColorScheme
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @StateObject private var viewModel = GameLibraryViewModel()
     @ObservedObject private var quickActionManager = QuickActionManager.shared
 
@@ -385,6 +447,10 @@ struct GameLibraryView: View {
         }
     }
 
+    private var isLandscape: Bool {
+        verticalSizeClass == .compact
+    }
+
     private var topHeaderBar: some View {
         ZStack {
             Text(selectedConsole.title)
@@ -424,7 +490,7 @@ struct GameLibraryView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 4)
+        .padding(.top, isLandscape ? 14 : 4)
         .padding(.bottom, 4)
     }
 
@@ -493,7 +559,7 @@ struct GameLibraryView: View {
         } else if pageGames.isEmpty {
             emptyConsoleState(for: console)
         } else {
-            ScrollView {
+            LibraryConsoleScrollPage(fadeColor: envColorScheme == .dark ? .black : Color(UIColor.systemGroupedBackground)) {
                 VStack(alignment: .leading, spacing: 0) {
                     if viewMode == "grid" {
                         gameGrid(games: pageGames)
