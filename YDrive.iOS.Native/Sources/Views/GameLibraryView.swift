@@ -398,11 +398,13 @@ struct GameLibraryView: View {
                     showingSettings = true
                 } label: {
                     Image(systemName: "gearshape")
-                        .font(.title3.weight(.medium))
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .tint(Color.accentColor)
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: Circle())
                 .accessibilityLabel(NSLocalizedString("settings", comment: ""))
 
                 Spacer(minLength: 0)
@@ -411,11 +413,13 @@ struct GameLibraryView: View {
                     viewModel.isFilePickerPresented = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.title3.weight(.bold))
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .tint(Color.accentColor)
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: Circle())
                 .accessibilityLabel(Text(NSLocalizedString("library.add_rom", comment: "")))
             }
         }
@@ -600,11 +604,13 @@ struct GameLibraryView: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     Image(systemName: viewMode == "grid" ? "list.bullet" : "square.grid.2x2")
-                        .font(.title3.weight(.medium))
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .tint(Color.accentColor)
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: Circle())
                 .accessibilityLabel(viewMode == "grid" ? Text(NSLocalizedString("library.list_view", comment: "")) : Text(NSLocalizedString("library.grid_view", comment: "")))
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
 
@@ -658,11 +664,13 @@ struct GameLibraryView: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     Image(systemName: "magnifyingglass")
-                        .font(.title3.weight(.medium))
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .tint(Color.accentColor)
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: Circle())
                 .accessibilityLabel(LocalizationHelper.string("search", default: "Search..."))
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
