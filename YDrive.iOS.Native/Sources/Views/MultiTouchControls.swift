@@ -30,12 +30,12 @@ struct TouchRegion: Equatable {
 // MARK: - Emulator UIViewController with System Screen Edge Gesture Deferral
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Native UIViewController subclass for the Emulator screen that explicitly
-/// overrides `preferredScreenEdgesDeferringSystemGestures` to `.all` so iOS
-/// never delays first-finger touches near the bottom/right screen edges.
+/// Native UIViewController subclass for the Emulator screen that binds
+/// `preferredScreenEdgesDeferringSystemGestures` (`[.bottom]` vs `[]`) and
+/// `prefersHomeIndicatorAutoHidden` (`true` vs `false`) to `SystemHomeBarManager`.
 final class EmulatorEdgeDeferringViewController: UIViewController {
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge {
-        return .all
+        return SystemHomeBarManager.isEmulatorActiveFlag ? .bottom : []
     }
 
     override var childForScreenEdgesDeferringSystemGestures: UIViewController? {
@@ -43,7 +43,7 @@ final class EmulatorEdgeDeferringViewController: UIViewController {
     }
 
     override var prefersHomeIndicatorAutoHidden: Bool {
-        return false
+        return SystemHomeBarManager.isEmulatorActiveFlag
     }
 
     override var childForHomeIndicatorAutoHidden: UIViewController? {
@@ -63,27 +63,7 @@ final class EmulatorEdgeDeferringViewController: UIViewController {
     func propagateDeferralUpdate() {
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
-
-        var current: UIViewController? = parent
-        while let vc = current {
-            TouchControlSurface.SurfaceView.ensureViewControllerDefersEdgeGestures(vc)
-            vc.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-            vc.setNeedsUpdateOfHomeIndicatorAutoHidden()
-            current = vc.parent ?? vc.presentingViewController
-        }
-
-        if let window = view.window {
-            if let root = window.rootViewController {
-                TouchControlSurface.SurfaceView.ensureViewControllerDefersEdgeGestures(root)
-                root.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-                root.setNeedsUpdateOfHomeIndicatorAutoHidden()
-            }
-            if let presented = window.rootViewController?.presentedViewController {
-                TouchControlSurface.SurfaceView.ensureViewControllerDefersEdgeGestures(presented)
-                presented.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-                presented.setNeedsUpdateOfHomeIndicatorAutoHidden()
-            }
-        }
+        SystemHomeBarManager.shared.applyToAllWindows()
     }
 }
 
@@ -207,16 +187,6 @@ struct TouchControlSurface: UIViewRepresentable {
         var regions: [TouchRegion] = []
 
         private static let activeSurfaces = NSHashTable<SurfaceView>.weakObjects()
-        private static var swizzledVCClasses = Set<ObjectIdentifier>()
-
-        static var hasActiveSurfaceInWindow: Bool {
-            for surface in activeSurfaces.allObjects {
-                if surface.window != nil && !surface.isHidden && surface.alpha > 0.01 {
-                    return true
-                }
-            }
-            return false
-        }
 
         private var activeTouches = Set<UITouch>()
         private var pressed = Set<UInt32>()
@@ -487,6 +457,11 @@ struct TouchControlSurface: UIViewRepresentable {
             if window == nil {
                 Self.activeSurfaces.remove(self)
                 releaseAll()
+                if edgeDeferralVC.parent != nil {
+                    edgeDeferralVC.willMove(toParent: nil)
+                    edgeDeferralVC.removeFromParent()
+                }
+                SystemHomeBarManager.shared.applyToAllWindows()
             } else {
                 Self.activeSurfaces.add(self)
                 hapticGenerator.prepare()
@@ -517,13 +492,8 @@ struct TouchControlSurface: UIViewRepresentable {
             guard let window = self.window else { return }
 
             Self.activeSurfaces.add(self)
-            Self.ensureClassDefersEdgeGestures(UIViewController.self)
             Self.disableWindowTouchDelays(in: window)
             Self.disableAncestorTouchDelays(from: self)
-
-            if let rootVC = window.rootViewController {
-                Self.configureViewControllerHierarchy(rootVC)
-            }
 
             var responder: UIResponder? = self
             while let r = responder {
@@ -532,12 +502,8 @@ struct TouchControlSurface: UIViewRepresentable {
                         vc.addChild(edgeDeferralVC)
                         edgeDeferralVC.didMove(toParent: vc)
                     }
-                    Self.ensureViewControllerDefersEdgeGestures(vc)
-                    vc.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-                    vc.setNeedsUpdateOfHomeIndicatorAutoHidden()
 
                     if let nav = vc.navigationController {
-                        Self.ensureViewControllerDefersEdgeGestures(nav)
                         nav.interactivePopGestureRecognizer?.delaysTouchesBegan = false
                         nav.interactivePopGestureRecognizer?.delaysTouchesEnded = false
                         nav.interactivePopGestureRecognizer?.isEnabled = false
@@ -546,130 +512,12 @@ struct TouchControlSurface: UIViewRepresentable {
                             nav.interactiveContentPopGestureRecognizer?.delaysTouchesEnded = false
                             nav.interactiveContentPopGestureRecognizer?.isEnabled = false
                         }
-                        nav.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-                        nav.setNeedsUpdateOfHomeIndicatorAutoHidden()
                     }
                 }
                 responder = r.next
             }
 
             edgeDeferralVC.propagateDeferralUpdate()
-        }
-
-        private static func configureViewControllerHierarchy(_ vc: UIViewController) {
-            ensureViewControllerDefersEdgeGestures(vc)
-            vc.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-            vc.setNeedsUpdateOfHomeIndicatorAutoHidden()
-            for child in vc.children {
-                configureViewControllerHierarchy(child)
-            }
-            if let presented = vc.presentedViewController {
-                configureViewControllerHierarchy(presented)
-            }
-        }
-
-        static func ensureViewControllerDefersEdgeGestures(_ vc: UIViewController) {
-            var classes: [AnyClass] = []
-            var curr: AnyClass? = type(of: vc)
-            while let c = curr, c != UIResponder.self && c != NSObject.self {
-                classes.append(c)
-                curr = class_getSuperclass(c)
-            }
-            for cls in classes.reversed() {
-                ensureClassDefersEdgeGestures(cls)
-            }
-        }
-
-        private static func ensureClassDefersEdgeGestures(_ cls: AnyClass) {
-            let id = ObjectIdentifier(cls)
-            guard !swizzledVCClasses.contains(id) else { return }
-            swizzledVCClasses.insert(id)
-
-            let superCls: AnyClass? = (cls == UIViewController.self) ? nil : class_getSuperclass(cls)
-
-            // 1. preferredScreenEdgesDeferringSystemGestures -> .all
-            let edgeSel = #selector(getter: UIViewController.preferredScreenEdgesDeferringSystemGestures)
-            if let method = class_getInstanceMethod(cls, edgeSel) {
-                let superMethod = superCls.flatMap { class_getInstanceMethod($0, edgeSel) }
-                if cls == UIViewController.self || method != superMethod {
-                    typealias OrigFn = @convention(c) (AnyObject, Selector) -> UInt
-                    let origImp = method_getImplementation(method)
-                    let origFn = unsafeBitCast(origImp, to: OrigFn.self)
-                    let block: @convention(block) (AnyObject) -> UInt = { obj in
-                        if MainActor.assumeIsolated({ TouchControlSurface.SurfaceView.hasActiveSurfaceInWindow }) {
-                            return UIRectEdge.all.rawValue
-                        }
-                        return origFn(obj, edgeSel)
-                    }
-                    let newImp = imp_implementationWithBlock(block)
-                    if !class_addMethod(cls, edgeSel, newImp, method_getTypeEncoding(method)) {
-                        method_setImplementation(method, newImp)
-                    }
-                }
-            }
-
-            // 2. childForScreenEdgesDeferringSystemGestures -> nil
-            let childSel = #selector(getter: UIViewController.childForScreenEdgesDeferringSystemGestures)
-            if let method = class_getInstanceMethod(cls, childSel) {
-                let superMethod = superCls.flatMap { class_getInstanceMethod($0, childSel) }
-                if cls == UIViewController.self || method != superMethod {
-                    typealias OrigFn = @convention(c) (AnyObject, Selector) -> UIViewController?
-                    let origImp = method_getImplementation(method)
-                    let origFn = unsafeBitCast(origImp, to: OrigFn.self)
-                    let block: @convention(block) (AnyObject) -> UIViewController? = { obj in
-                        if MainActor.assumeIsolated({ TouchControlSurface.SurfaceView.hasActiveSurfaceInWindow }) {
-                            return nil
-                        }
-                        return origFn(obj, childSel)
-                    }
-                    let newImp = imp_implementationWithBlock(block)
-                    if !class_addMethod(cls, childSel, newImp, method_getTypeEncoding(method)) {
-                        method_setImplementation(method, newImp)
-                    }
-                }
-            }
-
-            // 3. prefersHomeIndicatorAutoHidden -> false
-            let autoHideSel = #selector(getter: UIViewController.prefersHomeIndicatorAutoHidden)
-            if let method = class_getInstanceMethod(cls, autoHideSel) {
-                let superMethod = superCls.flatMap { class_getInstanceMethod($0, autoHideSel) }
-                if cls == UIViewController.self || method != superMethod {
-                    typealias OrigFn = @convention(c) (AnyObject, Selector) -> Bool
-                    let origImp = method_getImplementation(method)
-                    let origFn = unsafeBitCast(origImp, to: OrigFn.self)
-                    let block: @convention(block) (AnyObject) -> Bool = { obj in
-                        if MainActor.assumeIsolated({ TouchControlSurface.SurfaceView.hasActiveSurfaceInWindow }) {
-                            return false
-                        }
-                        return origFn(obj, autoHideSel)
-                    }
-                    let newImp = imp_implementationWithBlock(block)
-                    if !class_addMethod(cls, autoHideSel, newImp, method_getTypeEncoding(method)) {
-                        method_setImplementation(method, newImp)
-                    }
-                }
-            }
-
-            // 4. childForHomeIndicatorAutoHidden -> nil
-            let childAutoHideSel = #selector(getter: UIViewController.childForHomeIndicatorAutoHidden)
-            if let method = class_getInstanceMethod(cls, childAutoHideSel) {
-                let superMethod = superCls.flatMap { class_getInstanceMethod($0, childAutoHideSel) }
-                if cls == UIViewController.self || method != superMethod {
-                    typealias OrigFn = @convention(c) (AnyObject, Selector) -> UIViewController?
-                    let origImp = method_getImplementation(method)
-                    let origFn = unsafeBitCast(origImp, to: OrigFn.self)
-                    let block: @convention(block) (AnyObject) -> UIViewController? = { obj in
-                        if MainActor.assumeIsolated({ TouchControlSurface.SurfaceView.hasActiveSurfaceInWindow }) {
-                            return nil
-                        }
-                        return origFn(obj, childAutoHideSel)
-                    }
-                    let newImp = imp_implementationWithBlock(block)
-                    if !class_addMethod(cls, childAutoHideSel, newImp, method_getTypeEncoding(method)) {
-                        method_setImplementation(method, newImp)
-                    }
-                }
-            }
         }
 
         private static func disableAncestorTouchDelays(from startView: UIView) {

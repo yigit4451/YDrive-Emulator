@@ -264,7 +264,10 @@ struct EmulatorView: View {
                 .preferredColorScheme(colorScheme)
         }
         .alert(NSLocalizedString("emulator.bios_required", comment: ""), isPresented: $showingBiosAlert) {
-            Button(NSLocalizedString("emulator.ok", comment: ""), role: .cancel) { dismiss() }
+            Button(NSLocalizedString("emulator.ok", comment: ""), role: .cancel) {
+                SystemHomeBarManager.shared.setEmulatorActive(false)
+                dismiss()
+            }
         } message: {
             Text(NSLocalizedString("emulator.bios_message", comment: ""))
         }
@@ -279,11 +282,13 @@ struct EmulatorView: View {
                     engine.setSaveTitle(nil, for: resolvedPath, slot: nextSlot)
                     _ = await engine.saveState(for: resolvedPath, slot: nextSlot)
                     engine.stop()
+                    SystemHomeBarManager.shared.setEmulatorActive(false)
                     dismiss()
                 }
             }
             Button(LocalizationHelper.string("emulator.quit_without_saving", default: "Quit Without Saving"), role: .destructive) {
                 engine.stop()
+                SystemHomeBarManager.shared.setEmulatorActive(false)
                 dismiss()
             }
             Button(LocalizationHelper.string("cancel", default: "Cancel"), role: .cancel) {
@@ -305,11 +310,13 @@ struct EmulatorView: View {
             }
         }
         .task(id: game.id) {
+            SystemHomeBarManager.shared.setEmulatorActive(true)
             engine.isAudioEnabled = audioEnabled
             observeControllers()
             startEmulator()
         }
         .onAppear {
+            SystemHomeBarManager.shared.setEmulatorActive(true)
             if !engine.isRunning && engine.errorMessage == nil {
                 startEmulator()
             }
@@ -340,6 +347,7 @@ struct EmulatorView: View {
             }
         }
         .onDisappear {
+            SystemHomeBarManager.shared.setEmulatorActive(false)
             removeControllerObservers()
             engine.stop()
         }

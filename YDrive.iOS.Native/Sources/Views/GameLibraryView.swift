@@ -143,48 +143,23 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
     }
 }
 
-private struct ScrollEdgeMetrics: Equatable, Sendable {
-    let topProgress: Double
-    let bottomProgress: Double
-}
-
 private struct LibraryConsoleScrollPage<Content: View>: View {
     let fadeColor: Color
     @ViewBuilder let content: () -> Content
-    @State private var edgeMetrics = ScrollEdgeMetrics(topProgress: 0, bottomProgress: 0)
+    @State private var bottomProgress: Double = 0
 
     var body: some View {
         ScrollView {
             content()
         }
-        .scrollEdgeEffectStyle(.soft, for: .vertical)
-        .onScrollGeometryChange(for: ScrollEdgeMetrics.self) { geo in
-            let topOffset = geo.contentOffset.y + geo.contentInsets.top
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .onScrollGeometryChange(for: Double.self) { geo in
             let remainingBottom = max(0, geo.contentSize.height - geo.visibleRect.maxY)
             let isScrollable = geo.contentSize.height > geo.visibleRect.height + 4
-            let topProgress = min(max(topOffset / 24.0, 0), 1)
-            let bottomProgress = isScrollable ? min(max(remainingBottom / 24.0, 0), 1) : 0
-            return ScrollEdgeMetrics(
-                topProgress: (topProgress * 20).rounded() / 20,
-                bottomProgress: (bottomProgress * 20).rounded() / 20
-            )
+            let progress = isScrollable ? min(max(remainingBottom / 24.0, 0), 1) : 0
+            return (progress * 20).rounded() / 20
         } action: { _, newValue in
-            edgeMetrics = newValue
-        }
-        .overlay(alignment: .top) {
-            LinearGradient(
-                stops: [
-                    .init(color: fadeColor.opacity(0.92), location: 0.0),
-                    .init(color: fadeColor.opacity(0.55), location: 0.45),
-                    .init(color: fadeColor.opacity(0.0), location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 36)
-            .opacity(edgeMetrics.topProgress)
-            .animation(.easeOut(duration: 0.12), value: edgeMetrics.topProgress)
-            .allowsHitTesting(false)
+            bottomProgress = newValue
         }
         .overlay(alignment: .bottom) {
             LinearGradient(
@@ -197,8 +172,8 @@ private struct LibraryConsoleScrollPage<Content: View>: View {
                 endPoint: .bottom
             )
             .frame(height: 92)
-            .opacity(edgeMetrics.bottomProgress)
-            .animation(.easeOut(duration: 0.12), value: edgeMetrics.bottomProgress)
+            .opacity(bottomProgress)
+            .animation(.easeOut(duration: 0.12), value: bottomProgress)
             .allowsHitTesting(false)
         }
     }
@@ -322,7 +297,9 @@ struct GameLibraryView: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: shareManager.isArchiving)
-                .fullScreenCover(item: $launchRequest) { request in
+                .fullScreenCover(item: $launchRequest, onDismiss: {
+                    SystemHomeBarManager.shared.setEmulatorActive(false)
+                }) { request in
                     EmulatorView(
                         game: request.game,
                         viewModel: viewModel,
@@ -400,6 +377,7 @@ struct GameLibraryView: View {
                         isSearchFocused = false
                         lastPlayedFileName = newRequest.game.fileName
                         quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: newRequest.game.fileName)
+                        SystemHomeBarManager.shared.setEmulatorActive(true)
                     } else {
                         refreshSystemGesturePreferences()
                     }
@@ -413,6 +391,7 @@ struct GameLibraryView: View {
                     if newPhase == .active {
                         viewModel.syncWithDocumentsDirectory()
                         quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: lastPlayedFileName)
+                        refreshSystemGesturePreferences()
                     }
                 }
                 .onAppear {
@@ -437,19 +416,15 @@ struct GameLibraryView: View {
     }
 
     private func refreshSystemGesturePreferences() {
-        DispatchQueue.main.async {
-            for scene in UIApplication.shared.connectedScenes {
-                guard let windowScene = scene as? UIWindowScene else { continue }
-                for window in windowScene.windows {
-                    window.rootViewController?.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-                    window.rootViewController?.setNeedsUpdateOfHomeIndicatorAutoHidden()
-                }
-            }
-        }
+        SystemHomeBarManager.shared.setEmulatorActive(launchRequest != nil)
     }
 
     private var isLandscape: Bool {
         verticalSizeClass == .compact
+    }
+
+    private var isSearching: Bool {
+        isSearchExpanded || isSearchFocused || !viewModel.searchText.isEmpty
     }
 
     private var topHeaderBar: some View {
@@ -493,6 +468,8 @@ struct GameLibraryView: View {
         .padding(.horizontal, 16)
         .padding(.top, isLandscape ? 14 : 4)
         .padding(.bottom, 4)
+        .shadow(color: Color.black.opacity(0.28), radius: 8, x: 0, y: 3)
+        .zIndex(1)
     }
 
     private func launchGame(_ game: GameItem, initialSaveSlot: Int? = nil) {
@@ -521,6 +498,11 @@ struct GameLibraryView: View {
             if viewModel.games.isEmpty {
                 emptyState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if isSearching {
+                consolePage(for: selectedConsole)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .ignoresSafeArea(.container, edges: .bottom)
             } else {
                 TabView(selection: $selectedConsole) {
                     ForEach(availableConsoles) { console in
