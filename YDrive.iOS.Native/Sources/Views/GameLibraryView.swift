@@ -643,13 +643,17 @@ struct GameLibraryView: View {
                     .frame(maxWidth: .infinity)
                     .modifier(DockLiquidGlassCapsuleModifier(interactive: false))
 
-                    // Right: Independent 46x46 Circular Liquid Glass Close Button
+                    // Right: Independent 44x44 Circular Glass Close Button
                     Button(action: closeSearch) {
                         Image(systemName: "xmark")
-                            .font(.title3.weight(.medium))
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(envColorScheme == .dark ? .white : .primary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
                     }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                    .buttonStyle(.plain)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.75))
                     .highPriorityGesture(
                         TapGesture().onEnded {
                             closeSearch()
