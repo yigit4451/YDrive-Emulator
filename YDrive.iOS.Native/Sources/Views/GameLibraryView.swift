@@ -463,7 +463,7 @@ struct GameLibraryView: View {
                     showingSettings = true
                 } label: {
                     Image(systemName: "gearshape")
-                        .font(.title3.weight(.semibold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -478,7 +478,7 @@ struct GameLibraryView: View {
                     viewModel.isFilePickerPresented = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.title3.weight(.semibold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -674,7 +674,7 @@ struct GameLibraryView: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     Image(systemName: viewMode == "grid" ? "list.bullet" : "square.grid.2x2")
-                        .font(.title3.weight(.semibold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -734,7 +734,7 @@ struct GameLibraryView: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     Image(systemName: "magnifyingglass")
-                        .font(.title3.weight(.semibold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
