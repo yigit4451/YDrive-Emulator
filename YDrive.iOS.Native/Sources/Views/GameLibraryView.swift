@@ -490,6 +490,9 @@ struct GameLibraryView: View {
         .padding(.horizontal, 16)
         .padding(.top, isLandscape ? 14 : 4)
         .padding(.bottom, 4)
+        .opacity(isSearching ? 0 : 1)
+        .allowsHitTesting(!isSearching)
+        .animation(.easeInOut(duration: 0.2), value: isSearching)
         .shadow(color: Color.black.opacity(0.28), radius: 8, x: 0, y: 3)
         .background {
             LinearGradient(
@@ -575,13 +578,13 @@ struct GameLibraryView: View {
                         LinearGradient(
                             stops: [
                                 .init(color: Color.clear, location: 0),
-                                .init(color: Color(UIColor.systemGroupedBackground).opacity(0.96), location: 0.45),
-                                .init(color: Color(UIColor.systemGroupedBackground).opacity(0.96), location: 1)
+                                .init(color: Color(UIColor.systemGroupedBackground).opacity(0.7), location: 0.5),
+                                .init(color: Color(UIColor.systemGroupedBackground).opacity(0.7), location: 1)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
-                        .frame(height: 140)
+                        .frame(height: 110)
                         .allowsHitTesting(false)
                         .transition(.opacity)
                     }
