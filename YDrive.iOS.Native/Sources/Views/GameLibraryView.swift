@@ -494,14 +494,14 @@ struct GameLibraryView: View {
         .background {
             LinearGradient(
                 stops: [
-                    .init(color: Color.black.opacity(0.88), location: 0),
-                    .init(color: Color.black.opacity(0.55), location: 0.5),
+                    .init(color: Color.black.opacity(0.95), location: 0),
+                    .init(color: Color.black.opacity(0.75), location: 0.6),
                     .init(color: Color.clear, location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .padding(.bottom, -20)
+            .padding(.bottom, -32)
             .ignoresSafeArea(.container, edges: .top)
             .allowsHitTesting(false)
         }
@@ -570,6 +570,22 @@ struct GameLibraryView: View {
         .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
         .overlay(alignment: .bottom) {
             floatingBottomBar
+                .background(alignment: .bottom) {
+                    if isSearching {
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.clear, location: 0),
+                                .init(color: Color(UIColor.systemGroupedBackground).opacity(0.96), location: 0.45),
+                                .init(color: Color(UIColor.systemGroupedBackground).opacity(0.96), location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 140)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                    }
+                }
         }
     }
 
