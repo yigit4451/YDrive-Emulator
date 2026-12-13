@@ -194,6 +194,8 @@ struct GameLibraryView: View {
     @State private var selectedConsole: LibraryConsoleTab = .all
     @State private var isScrubbingPages = false
     @State private var pageCapsuleWidth: CGFloat = 0
+    @State private var horizontalDragOffset: CGFloat = 0
+    @State private var pageDragAxisLocked: Bool? = nil
     @State private var isSearchExpanded = false
     @FocusState private var isSearchFocused: Bool
 
@@ -217,6 +219,10 @@ struct GameLibraryView: View {
             tabs.append(.segaCD)
         }
         return tabs
+    }
+
+    private var selectedConsoleIndex: Int {
+        availableConsoles.firstIndex(of: selectedConsole) ?? 0
     }
 
     private var colorScheme: ColorScheme? {
@@ -388,6 +394,8 @@ struct GameLibraryView: View {
                     }
                 }
                 .onChange(of: isSearchExpanded) { _, expanded in
+                    horizontalDragOffset = 0
+                    pageDragAxisLocked = nil
                     if !expanded {
                         if !viewModel.searchText.isEmpty {
                             viewModel.searchText = ""
@@ -402,6 +410,9 @@ struct GameLibraryView: View {
                         viewModel.syncWithDocumentsDirectory()
                         quickActionManager.updateShortcuts(games: viewModel.games, lastPlayedFileName: lastPlayedFileName)
                         refreshSystemGesturePreferences()
+                    } else {
+                        horizontalDragOffset = 0
+                        pageDragAxisLocked = nil
                     }
                 }
                 .onAppear {
@@ -509,33 +520,29 @@ struct GameLibraryView: View {
                 emptyState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ZStack {
-                    TabView(selection: $selectedConsole) {
+                GeometryReader { geometry in
+                    let pageWidth = geometry.size.width
+                    let pageHeight = geometry.size.height
+                    let selectedIndex = selectedConsoleIndex
+
+                    HStack(spacing: 0) {
                         ForEach(availableConsoles) { console in
-                            consolePage(for: console, applyingSearch: false)
+                            consolePage(for: console, applyingSearch: isSearching && console == selectedConsole)
+                                .frame(width: pageWidth, height: pageHeight)
                                 .clipped()
-                                .tag(console)
                         }
                     }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    .toolbar(.hidden, for: .tabBar)
-                    .toolbar(.hidden, for: .bottomBar)
-                    .ignoresSafeArea(.container, edges: .bottom)
-                    .opacity(isSearching ? 0 : 1)
-                    .animation(nil, value: isSearching)
-                    .allowsHitTesting(!isSearching)
-                    .accessibilityHidden(isSearching)
-
-                    if isSearching {
-                        consolePage(for: selectedConsole, applyingSearch: true)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .clipped()
-                            .background(Color(UIColor.systemGroupedBackground))
-                            .ignoresSafeArea(.container, edges: .bottom)
-                            .transition(.identity)
-                    }
+                    .offset(x: -CGFloat(selectedIndex) * pageWidth + horizontalDragOffset)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selectedConsole)
+                    .frame(width: pageWidth, height: pageHeight, alignment: .leading)
+                    .clipped()
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(
+                        horizontalPageSwipeGesture(pageWidth: pageWidth),
+                        isEnabled: !isSearching
+                    )
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea(.container, edges: .bottom)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -543,6 +550,69 @@ struct GameLibraryView: View {
         .overlay(alignment: .bottom) {
             floatingBottomBar
         }
+    }
+
+    private func horizontalPageSwipeGesture(pageWidth: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 16, coordinateSpace: .local)
+            .onChanged { value in
+                guard !isSearching, pageWidth > 0 else { return }
+
+                let dx = value.translation.width
+                let dy = value.translation.height
+
+                if pageDragAxisLocked == nil {
+                    if abs(dx) > abs(dy) && abs(dx) > 12 {
+                        pageDragAxisLocked = true
+                    } else if abs(dy) >= abs(dx) {
+                        pageDragAxisLocked = false
+                        return
+                    } else {
+                        return
+                    }
+                }
+
+                guard pageDragAxisLocked == true else { return }
+
+                let currentIndex = selectedConsoleIndex
+                let lastIndex = max(availableConsoles.count - 1, 0)
+                let isOverscrollingLeading = (currentIndex == 0 && dx > 0)
+                let isOverscrollingTrailing = (currentIndex == lastIndex && dx < 0)
+                horizontalDragOffset = (isOverscrollingLeading || isOverscrollingTrailing) ? dx * 0.25 : dx
+            }
+            .onEnded { value in
+                let wasHorizontal = (pageDragAxisLocked == true)
+                pageDragAxisLocked = nil
+
+                guard wasHorizontal, !isSearching, pageWidth > 0 else {
+                    if horizontalDragOffset != 0 {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                            horizontalDragOffset = 0
+                        }
+                    }
+                    return
+                }
+
+                let currentIndex = selectedConsoleIndex
+                let totalPages = availableConsoles.count
+                let translation = value.translation.width
+                let predicted = value.predictedEndTranslation.width
+                let distanceThreshold = pageWidth * 0.22
+                let flickThreshold = pageWidth * 0.35
+
+                var targetIndex = currentIndex
+                if (translation < -distanceThreshold || predicted < -flickThreshold) && currentIndex < totalPages - 1 {
+                    targetIndex = currentIndex + 1
+                } else if (translation > distanceThreshold || predicted > flickThreshold) && currentIndex > 0 {
+                    targetIndex = currentIndex - 1
+                }
+
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                    horizontalDragOffset = 0
+                    if totalPages > 0 {
+                        selectedConsole = availableConsoles[targetIndex]
+                    }
+                }
+            }
     }
 
     // MARK: – Console Page
@@ -705,7 +775,9 @@ struct GameLibraryView: View {
                     ForEach(availableConsoles) { console in
                         let isSelected = (selectedConsole == console)
                         Button {
-                            withAnimation(.easeInOut(duration: 0.25)) {
+                            pageDragAxisLocked = nil
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                horizontalDragOffset = 0
                                 selectedConsole = console
                             }
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -729,7 +801,7 @@ struct GameLibraryView: View {
                         .accessibilityLabel(console.title)
                     }
                 }
-                .animation(.spring(response: 0.32, dampingFraction: 0.8), value: selectedConsole)
+                .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selectedConsole)
                 .padding(.horizontal, 18)
                 .frame(height: 46)
                 .contentShape(Capsule())
@@ -743,6 +815,7 @@ struct GameLibraryView: View {
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
                             guard !isSearching else { return }
+                            pageDragAxisLocked = nil
                             if !isScrubbingPages {
                                 withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
                                     isScrubbingPages = true
@@ -753,11 +826,15 @@ struct GameLibraryView: View {
                             let progress = min(max(value.location.x / pageCapsuleWidth, 0), 0.9999)
                             let targetIndex = min(max(Int(progress * Double(totalPages)), 0), totalPages - 1)
                             let targetConsole = availableConsoles[targetIndex]
-                            if targetConsole != selectedConsole {
-                                withAnimation(.easeInOut(duration: 0.25)) {
+                            let consoleChanged = (targetConsole != selectedConsole)
+                            if consoleChanged || horizontalDragOffset != 0 {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                    horizontalDragOffset = 0
                                     selectedConsole = targetConsole
                                 }
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                if consoleChanged {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
                             }
                         }
                         .onEnded { _ in
