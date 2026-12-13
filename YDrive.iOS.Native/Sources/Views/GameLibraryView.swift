@@ -197,6 +197,7 @@ struct GameLibraryView: View {
     @State private var horizontalDragOffset: CGFloat = 0
     @State private var pageDragAxisLocked: Bool? = nil
     @State private var isSearchExpanded = false
+    @State private var topChromeHeight: CGFloat = 100
     @FocusState private var isSearchFocused: Bool
 
     @State private var showingRenameAlert = false
@@ -490,6 +491,25 @@ struct GameLibraryView: View {
         .padding(.top, isLandscape ? 14 : 4)
         .padding(.bottom, 4)
         .shadow(color: Color.black.opacity(0.28), radius: 8, x: 0, y: 3)
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(color: Color.black.opacity(0.88), location: 0),
+                    .init(color: Color.black.opacity(0.55), location: 0.5),
+                    .init(color: Color.clear, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .padding(.bottom, -20)
+            .ignoresSafeArea(.container, edges: .top)
+            .allowsHitTesting(false)
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height + proxy.safeAreaInsets.top
+        } action: { newValue in
+            topChromeHeight = newValue
+        }
         .zIndex(1)
     }
 
@@ -513,11 +533,10 @@ struct GameLibraryView: View {
 
     @ViewBuilder
     private var mainContent: some View {
-        VStack(spacing: 0) {
-            topHeaderBar
-
+        ZStack(alignment: .top) {
             if viewModel.games.isEmpty {
                 emptyState
+                    .padding(.top, topChromeHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 GeometryReader { geometry in
@@ -542,8 +561,10 @@ struct GameLibraryView: View {
                         isEnabled: !isSearching
                     )
                 }
-                .ignoresSafeArea(.container, edges: .bottom)
+                .ignoresSafeArea(.container, edges: [.top, .bottom])
             }
+
+            topHeaderBar
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
@@ -639,8 +660,10 @@ struct GameLibraryView: View {
 
         if applyingSearch && !viewModel.searchText.isEmpty && pageGames.isEmpty {
             noResultsState
+                .padding(.top, topChromeHeight)
         } else if pageGames.isEmpty {
             emptyConsoleState(for: console)
+                .padding(.top, topChromeHeight)
         } else {
             LibraryConsoleScrollPage(fadeColor: envColorScheme == .dark ? .black : Color(UIColor.systemGroupedBackground)) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -650,7 +673,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, isLandscape ? 24 : 32)
+                .padding(.top, topChromeHeight + (isLandscape ? 24 : 32))
                 .padding(.bottom, 112)
             }
         }
