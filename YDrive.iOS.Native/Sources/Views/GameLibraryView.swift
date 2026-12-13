@@ -387,6 +387,16 @@ struct GameLibraryView: View {
                         selectedConsole = .all
                     }
                 }
+                .onChange(of: isSearchExpanded) { _, expanded in
+                    if !expanded {
+                        if !viewModel.searchText.isEmpty {
+                            viewModel.searchText = ""
+                        }
+                        if isSearchFocused {
+                            isSearchFocused = false
+                        }
+                    }
+                }
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active {
                         viewModel.syncWithDocumentsDirectory()
@@ -424,7 +434,7 @@ struct GameLibraryView: View {
     }
 
     private var isSearching: Bool {
-        isSearchExpanded || isSearchFocused || !viewModel.searchText.isEmpty
+        isSearchExpanded || !viewModel.searchText.isEmpty
     }
 
     private var topHeaderBar: some View {
@@ -498,24 +508,34 @@ struct GameLibraryView: View {
             if viewModel.games.isEmpty {
                 emptyState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if isSearching {
-                consolePage(for: selectedConsole)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .ignoresSafeArea(.container, edges: .bottom)
             } else {
-                TabView(selection: $selectedConsole) {
-                    ForEach(availableConsoles) { console in
-                        consolePage(for: console)
+                ZStack {
+                    TabView(selection: $selectedConsole) {
+                        ForEach(availableConsoles) { console in
+                            consolePage(for: console, applyingSearch: false)
+                                .clipped()
+                                .tag(console)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .toolbar(.hidden, for: .tabBar)
+                    .toolbar(.hidden, for: .bottomBar)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .opacity(isSearching ? 0 : 1)
+                    .animation(nil, value: isSearching)
+                    .allowsHitTesting(!isSearching)
+                    .accessibilityHidden(isSearching)
+
+                    if isSearching {
+                        consolePage(for: selectedConsole, applyingSearch: true)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .clipped()
-                            .tag(console)
+                            .background(Color(UIColor.systemGroupedBackground))
+                            .ignoresSafeArea(.container, edges: .bottom)
+                            .transition(.identity)
                     }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .toolbar(.hidden, for: .tabBar)
-                .toolbar(.hidden, for: .bottomBar)
-                .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedConsole)
-                .ignoresSafeArea(.container, edges: .bottom)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -526,18 +546,28 @@ struct GameLibraryView: View {
     }
 
     // MARK: – Console Page
-    private func games(for console: LibraryConsoleTab) -> [GameItem] {
-        guard let filterName = console.consoleFilterName else {
-            return viewModel.filteredGames
+    private func games(for console: LibraryConsoleTab, applyingSearch: Bool = true) -> [GameItem] {
+        let baseGames: [GameItem]
+        if applyingSearch {
+            baseGames = viewModel.filteredGames
+        } else {
+            var seen = Set<String>()
+            baseGames = viewModel.games.filter { game in
+                let can = URL(fileURLWithPath: game.fileName).resolvingSymlinksInPath().path
+                return seen.insert(can).inserted
+            }
         }
-        return viewModel.filteredGames.filter { $0.consoleName == filterName }
+        guard let filterName = console.consoleFilterName else {
+            return baseGames
+        }
+        return baseGames.filter { $0.consoleName == filterName }
     }
 
     @ViewBuilder
-    private func consolePage(for console: LibraryConsoleTab) -> some View {
-        let pageGames = games(for: console)
+    private func consolePage(for console: LibraryConsoleTab, applyingSearch: Bool = true) -> some View {
+        let pageGames = games(for: console, applyingSearch: applyingSearch)
 
-        if !viewModel.searchText.isEmpty && pageGames.isEmpty {
+        if applyingSearch && !viewModel.searchText.isEmpty && pageGames.isEmpty {
             noResultsState
         } else if pageGames.isEmpty {
             emptyConsoleState(for: console)
@@ -675,7 +705,7 @@ struct GameLibraryView: View {
                     ForEach(availableConsoles) { console in
                         let isSelected = (selectedConsole == console)
                         Button {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                            withAnimation(.easeInOut(duration: 0.25)) {
                                 selectedConsole = console
                             }
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -712,6 +742,7 @@ struct GameLibraryView: View {
                 .highPriorityGesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
+                            guard !isSearching else { return }
                             if !isScrubbingPages {
                                 withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
                                     isScrubbingPages = true
@@ -723,7 +754,7 @@ struct GameLibraryView: View {
                             let targetIndex = min(max(Int(progress * Double(totalPages)), 0), totalPages - 1)
                             let targetConsole = availableConsoles[targetIndex]
                             if targetConsole != selectedConsole {
-                                withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                                withAnimation(.easeInOut(duration: 0.25)) {
                                     selectedConsole = targetConsole
                                 }
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -746,7 +777,9 @@ struct GameLibraryView: View {
                         isSearchExpanded = true
                     }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        isSearchFocused = true
+                        if isSearchExpanded {
+                            isSearchFocused = true
+                        }
                     }
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
