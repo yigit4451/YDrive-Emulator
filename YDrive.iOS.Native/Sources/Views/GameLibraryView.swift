@@ -550,7 +550,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, 16)
+                .padding(.top, isLandscape ? 24 : 32)
                 .padding(.bottom, 112)
             }
         }
