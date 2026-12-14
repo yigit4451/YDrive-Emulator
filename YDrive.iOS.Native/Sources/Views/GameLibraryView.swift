@@ -449,6 +449,10 @@ struct GameLibraryView: View {
         isSearchExpanded || !viewModel.searchText.isEmpty
     }
 
+    private var topFadeColor: Color {
+        envColorScheme == .dark ? .black : .white
+    }
+
     private var topHeaderBar: some View {
         ZStack {
             Text(selectedConsole.title)
@@ -493,12 +497,12 @@ struct GameLibraryView: View {
         .opacity(isSearching ? 0 : 1)
         .allowsHitTesting(!isSearching)
         .animation(.easeInOut(duration: 0.2), value: isSearching)
-        .shadow(color: Color.black.opacity(0.28), radius: 8, x: 0, y: 3)
+        .shadow(color: Color.black.opacity(envColorScheme == .dark ? 0.28 : 0.1), radius: 8, x: 0, y: 3)
         .background {
             LinearGradient(
                 stops: [
-                    .init(color: Color.black.opacity(0.95), location: 0),
-                    .init(color: Color.black.opacity(0.75), location: 0.6),
+                    .init(color: topFadeColor.opacity(0.95), location: 0),
+                    .init(color: topFadeColor.opacity(0.75), location: 0.6),
                     .init(color: Color.clear, location: 1)
                 ],
                 startPoint: .top,
