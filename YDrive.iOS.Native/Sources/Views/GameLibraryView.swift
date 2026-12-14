@@ -497,7 +497,7 @@ struct GameLibraryView: View {
         .opacity(isSearching ? 0 : 1)
         .allowsHitTesting(!isSearching)
         .animation(.easeInOut(duration: 0.2), value: isSearching)
-        .shadow(color: Color.black.opacity(envColorScheme == .dark ? 0.28 : 0.1), radius: 8, x: 0, y: 3)
+        .shadow(color: Color.black.opacity(0.28), radius: 8, x: 0, y: 3)
         .background {
             LinearGradient(
                 stops: [
