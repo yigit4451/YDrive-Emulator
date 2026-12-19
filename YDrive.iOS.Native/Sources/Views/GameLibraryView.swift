@@ -145,7 +145,7 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
 
 private struct LibraryConsoleScrollPage<Content: View>: View {
     let fadeColor: Color
-    let topInset: CGFloat
+    let isSearching: Bool
     @ViewBuilder let content: () -> Content
     @State private var bottomProgress: Double = 0
 
@@ -153,11 +153,8 @@ private struct LibraryConsoleScrollPage<Content: View>: View {
         ScrollView {
             content()
         }
+        .scrollEdgeEffectStyle(isSearching ? .soft : .hard, for: .top)
         .scrollEdgeEffectStyle(.soft, for: .bottom)
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .safeAreaBar(edge: .top, spacing: 0) {
-            Color.clear.frame(height: topInset)
-        }
         .onScrollGeometryChange(for: Double.self) { geo in
             let remainingBottom = max(0, geo.contentSize.height - geo.visibleRect.maxY)
             let isScrollable = geo.contentSize.height > geo.visibleRect.height + 4
@@ -200,7 +197,6 @@ struct GameLibraryView: View {
     @State private var isScrubbingPages = false
     @State private var pageCapsuleWidth: CGFloat = 0
     @State private var isSearchExpanded = false
-    @State private var topChromeHeight: CGFloat = 100
     @FocusState private var isSearchFocused: Bool
 
     @State private var showingRenameAlert = false
@@ -269,7 +265,32 @@ struct GameLibraryView: View {
     var body: some View {
         NavigationStack {
             mainContent
-                .toolbar(.hidden, for: .navigationBar)
+                .navigationTitle(selectedConsole.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(isSearching ? .hidden : .visible, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            showingSettings = true
+                        } label: {
+                            Image(systemName: "gearshape")
+                                .fontWeight(.semibold)
+                        }
+                        .tint(Color.accentColor)
+                        .accessibilityLabel(NSLocalizedString("settings", comment: ""))
+                    }
+
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            viewModel.isFilePickerPresented = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .fontWeight(.semibold)
+                        }
+                        .tint(Color.accentColor)
+                        .accessibilityLabel(Text(NSLocalizedString("library.add_rom", comment: "")))
+                    }
+                }
             .fileImporter(
                     isPresented: $viewModel.isFilePickerPresented,
                     allowedContentTypes: romUTTypes.isEmpty ? [.data] : romUTTypes,
@@ -451,60 +472,6 @@ struct GameLibraryView: View {
         isSearchExpanded || !viewModel.searchText.isEmpty
     }
 
-    private var topHeaderBar: some View {
-        ZStack {
-            Text(selectedConsole.title)
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .padding(.horizontal, 64)
-
-            HStack {
-                Button {
-                    showingSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: Circle())
-                .contentShape(Circle())
-                .accessibilityLabel(NSLocalizedString("settings", comment: ""))
-
-                Spacer(minLength: 0)
-
-                Button {
-                    viewModel.isFilePickerPresented = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: Circle())
-                .contentShape(Circle())
-                .accessibilityLabel(Text(NSLocalizedString("library.add_rom", comment: "")))
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, isLandscape ? 14 : 4)
-        .padding(.bottom, 4)
-        .opacity(isSearching ? 0 : 1)
-        .allowsHitTesting(!isSearching)
-        .animation(.easeInOut(duration: 0.2), value: isSearching)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.height + proxy.safeAreaInsets.top
-        } action: { newValue in
-            topChromeHeight = newValue
-        }
-        .zIndex(1)
-    }
-
     private func launchGame(_ game: GameItem, initialSaveSlot: Int? = nil) {
         guard launchRequest == nil else { return }
 
@@ -525,10 +492,9 @@ struct GameLibraryView: View {
 
     @ViewBuilder
     private var mainContent: some View {
-        ZStack(alignment: .top) {
+        Group {
             if viewModel.games.isEmpty {
                 emptyState
-                    .padding(.top, topChromeHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 GeometryReader { geometry in
@@ -537,9 +503,11 @@ struct GameLibraryView: View {
                             LazyHStack(spacing: 0) {
                                 ForEach(availableConsoles) { console in
                                     consolePage(for: console, applyingSearch: isSearching && console == selectedConsole)
-                                        .padding(.leading, geometry.safeAreaInsets.leading)
-                                        .padding(.trailing, geometry.safeAreaInsets.trailing)
-                                        .frame(width: geometry.size.width)
+                                        .containerRelativeFrame(.horizontal)
+                                        .safeAreaPadding(.top, geometry.safeAreaInsets.top)
+                                        .safeAreaPadding(.bottom, geometry.safeAreaInsets.bottom)
+                                        .safeAreaPadding(.leading, geometry.safeAreaInsets.leading)
+                                        .safeAreaPadding(.trailing, geometry.safeAreaInsets.trailing)
                                         .id(console)
                                 }
                             }
@@ -551,6 +519,9 @@ struct GameLibraryView: View {
                             set: { if let newValue = $0 { selectedConsole = newValue } }
                         ))
                         .scrollDisabled(isSearching)
+                        .ignoresSafeArea(.container)
+                        .scrollEdgeEffectStyle(isSearching ? .soft : .hard, for: .top)
+                        .scrollEdgeEffectStyle(.soft, for: .bottom)
                         .onChange(of: geometry.size) { _, _ in
                             var transaction = Transaction()
                             transaction.disablesAnimations = true
@@ -560,10 +531,7 @@ struct GameLibraryView: View {
                         }
                     }
                 }
-                .ignoresSafeArea(.container, edges: [.top, .bottom, .horizontal])
             }
-
-            topHeaderBar
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
@@ -612,14 +580,12 @@ struct GameLibraryView: View {
 
         if applyingSearch && !viewModel.searchText.isEmpty && pageGames.isEmpty {
             noResultsState
-                .padding(.top, topChromeHeight)
         } else if pageGames.isEmpty {
             emptyConsoleState(for: console)
-                .padding(.top, topChromeHeight)
         } else {
             LibraryConsoleScrollPage(
                 fadeColor: envColorScheme == .dark ? .black : Color(UIColor.systemGroupedBackground),
-                topInset: isSearching ? max(topChromeHeight - 44, 0) : topChromeHeight
+                isSearching: isSearching
             ) {
                 VStack(alignment: .leading, spacing: 0) {
                     if viewMode == "grid" {
@@ -628,7 +594,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, isSearching ? 0 : (isLandscape ? 24 : 32))
+                .padding(.top, isSearching ? 8 : (isLandscape ? 12 : 16))
                 .animation(.easeInOut(duration: 0.25), value: isSearching)
                 .padding(.bottom, 112)
             }
