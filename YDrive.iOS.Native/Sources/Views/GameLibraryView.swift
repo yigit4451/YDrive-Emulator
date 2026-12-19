@@ -281,7 +281,7 @@ struct GameLibraryView: View {
     var body: some View {
         NavigationStack {
             mainContent
-                .navigationTitle(selectedConsole.title)
+                .navigationTitle(viewModel.games.isEmpty ? "" : selectedConsole.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(isSearching ? .hidden : .visible, for: .navigationBar)
                 .toolbar {
@@ -557,23 +557,25 @@ struct GameLibraryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
         .overlay(alignment: .bottom) {
-            floatingBottomBar
-                .background(alignment: .bottom) {
-                    if isSearching {
-                        LinearGradient(
-                            stops: [
-                                .init(color: Color.clear, location: 0),
-                                .init(color: Color(UIColor.systemGroupedBackground).opacity(0.7), location: 0.5),
-                                .init(color: Color(UIColor.systemGroupedBackground).opacity(0.7), location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 110)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
+            if !viewModel.games.isEmpty {
+                floatingBottomBar
+                    .background(alignment: .bottom) {
+                        if isSearching {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Color.clear, location: 0),
+                                    .init(color: Color(UIColor.systemGroupedBackground).opacity(0.7), location: 0.5),
+                                    .init(color: Color(UIColor.systemGroupedBackground).opacity(0.7), location: 1)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: 110)
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                        }
                     }
-                }
+            }
         }
     }
 
