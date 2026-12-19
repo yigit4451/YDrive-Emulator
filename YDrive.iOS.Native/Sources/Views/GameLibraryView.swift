@@ -214,8 +214,14 @@ struct GameLibraryView: View {
     @StateObject private var shareManager = RomShareManager.shared
 
     private var availableConsoles: [LibraryConsoleTab] {
-        var tabs: [LibraryConsoleTab] = [.all, .genesis, .masterSystem]
-        if enableExperimentalCore {
+        var tabs: [LibraryConsoleTab] = [.all]
+        if viewModel.games.contains(where: { $0.consoleName == LibraryConsoleTab.genesis.consoleFilterName }) {
+            tabs.append(.genesis)
+        }
+        if viewModel.games.contains(where: { $0.consoleName == LibraryConsoleTab.masterSystem.consoleFilterName }) {
+            tabs.append(.masterSystem)
+        }
+        if enableExperimentalCore && viewModel.games.contains(where: { $0.consoleName == LibraryConsoleTab.segaCD.consoleFilterName }) {
             tabs.append(.segaCD)
         }
         return tabs
@@ -415,6 +421,11 @@ struct GameLibraryView: View {
                         SystemHomeBarManager.shared.setEmulatorActive(true)
                     } else {
                         refreshSystemGesturePreferences()
+                    }
+                }
+                .onChange(of: availableConsoles) { _, consoles in
+                    if !consoles.contains(selectedConsole) {
+                        selectedConsole = .all
                     }
                 }
                 .onChange(of: enableExperimentalCore) { _, isEnabled in
