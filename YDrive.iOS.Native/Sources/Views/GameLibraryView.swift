@@ -537,6 +537,8 @@ struct GameLibraryView: View {
                             LazyHStack(spacing: 0) {
                                 ForEach(availableConsoles) { console in
                                     consolePage(for: console, applyingSearch: isSearching && console == selectedConsole)
+                                        .padding(.leading, geometry.safeAreaInsets.leading)
+                                        .padding(.trailing, geometry.safeAreaInsets.trailing)
                                         .frame(width: geometry.size.width)
                                         .id(console)
                                 }
@@ -558,7 +560,7 @@ struct GameLibraryView: View {
                         }
                     }
                 }
-                .ignoresSafeArea(.container, edges: [.top, .bottom])
+                .ignoresSafeArea(.container, edges: [.top, .bottom, .horizontal])
             }
 
             topHeaderBar
