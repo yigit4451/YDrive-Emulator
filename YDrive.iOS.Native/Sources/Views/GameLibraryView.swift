@@ -145,6 +145,7 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
 
 private struct LibraryConsoleScrollPage<Content: View>: View {
     let fadeColor: Color
+    let topInset: CGFloat
     @ViewBuilder let content: () -> Content
     @State private var bottomProgress: Double = 0
 
@@ -153,6 +154,10 @@ private struct LibraryConsoleScrollPage<Content: View>: View {
             content()
         }
         .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            Color.clear.frame(height: topInset)
+        }
         .onScrollGeometryChange(for: Double.self) { geo in
             let remainingBottom = max(0, geo.contentSize.height - geo.visibleRect.maxY)
             let isScrollable = geo.contentSize.height > geo.visibleRect.height + 4
@@ -446,10 +451,6 @@ struct GameLibraryView: View {
         isSearchExpanded || !viewModel.searchText.isEmpty
     }
 
-    private var topFadeColor: Color {
-        envColorScheme == .dark ? .black : .white
-    }
-
     private var topHeaderBar: some View {
         ZStack {
             Text(selectedConsole.title)
@@ -496,21 +497,6 @@ struct GameLibraryView: View {
         .opacity(isSearching ? 0 : 1)
         .allowsHitTesting(!isSearching)
         .animation(.easeInOut(duration: 0.2), value: isSearching)
-        .shadow(color: Color.black.opacity(0.28), radius: 8, x: 0, y: 3)
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: topFadeColor.opacity(0.95), location: 0),
-                    .init(color: topFadeColor.opacity(0.75), location: 0.6),
-                    .init(color: Color.clear, location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .padding(.bottom, -32)
-            .ignoresSafeArea(.container, edges: .top)
-            .allowsHitTesting(false)
-        }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height + proxy.safeAreaInsets.top
         } action: { newValue in
@@ -629,7 +615,10 @@ struct GameLibraryView: View {
             emptyConsoleState(for: console)
                 .padding(.top, topChromeHeight)
         } else {
-            LibraryConsoleScrollPage(fadeColor: envColorScheme == .dark ? .black : Color(UIColor.systemGroupedBackground)) {
+            LibraryConsoleScrollPage(
+                fadeColor: envColorScheme == .dark ? .black : Color(UIColor.systemGroupedBackground),
+                topInset: isSearching ? max(topChromeHeight - 44, 0) : topChromeHeight
+            ) {
                 VStack(alignment: .leading, spacing: 0) {
                     if viewMode == "grid" {
                         gameGrid(games: pageGames)
@@ -637,7 +626,7 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, isSearching ? max(topChromeHeight - 44, 0) : topChromeHeight + (isLandscape ? 24 : 32))
+                .padding(.top, isSearching ? 0 : (isLandscape ? 24 : 32))
                 .animation(.easeInOut(duration: 0.25), value: isSearching)
                 .padding(.bottom, 112)
             }
