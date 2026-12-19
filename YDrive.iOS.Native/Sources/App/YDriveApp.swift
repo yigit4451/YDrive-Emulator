@@ -59,12 +59,20 @@ enum AppThemeManager {
             guard let windowScene = scene as? UIWindowScene else { continue }
             for window in windowScene.windows {
                 window.overrideUserInterfaceStyle = style
-                var presented = window.rootViewController?.presentedViewController
-                while let vc = presented {
-                    vc.overrideUserInterfaceStyle = style
-                    presented = vc.presentedViewController
+                if let rootVC = window.rootViewController {
+                    applyInterfaceStyle(style, to: rootVC)
                 }
             }
+        }
+    }
+
+    private static func applyInterfaceStyle(_ style: UIUserInterfaceStyle, to viewController: UIViewController) {
+        viewController.overrideUserInterfaceStyle = style
+        for child in viewController.children {
+            applyInterfaceStyle(style, to: child)
+        }
+        if let presented = viewController.presentedViewController {
+            applyInterfaceStyle(style, to: presented)
         }
     }
 }

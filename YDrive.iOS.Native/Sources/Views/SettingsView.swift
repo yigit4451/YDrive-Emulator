@@ -206,7 +206,6 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
         }
-        .preferredColorScheme(AppThemeManager.colorScheme(for: appTheme))
         .onAppear {
             AppThemeManager.applyInterfaceStyle(for: appTheme)
         }

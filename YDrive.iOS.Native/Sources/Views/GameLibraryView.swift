@@ -385,11 +385,9 @@ struct GameLibraryView: View {
                                 }
                             }
                     }
-                    .id(appTheme)
                     .presentationDetents([.large])
                     .defersSystemGestures(on: [])
                     .persistentSystemOverlays(.automatic)
-                    .preferredColorScheme(AppThemeManager.colorScheme(for: appTheme))
                     .onAppear {
                         AppThemeManager.applyInterfaceStyle(for: appTheme)
                     }
