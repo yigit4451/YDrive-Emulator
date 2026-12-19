@@ -498,16 +498,17 @@ struct GameLibraryView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 GeometryReader { geometry in
+                    let fullWidth = geometry.size.width + geometry.safeAreaInsets.leading + geometry.safeAreaInsets.trailing
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
                             LazyHStack(spacing: 0) {
                                 ForEach(availableConsoles) { console in
                                     consolePage(for: console, applyingSearch: isSearching && console == selectedConsole)
-                                        .containerRelativeFrame(.horizontal)
                                         .safeAreaPadding(.top, geometry.safeAreaInsets.top)
                                         .safeAreaPadding(.bottom, geometry.safeAreaInsets.bottom)
                                         .safeAreaPadding(.leading, geometry.safeAreaInsets.leading)
                                         .safeAreaPadding(.trailing, geometry.safeAreaInsets.trailing)
+                                        .frame(width: fullWidth)
                                         .id(console)
                                 }
                             }
@@ -907,7 +908,7 @@ struct GameLibraryView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, isLandscape ? 28 : 16)
         .padding(.bottom, 16)
     }
 
@@ -928,7 +929,7 @@ struct GameLibraryView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, isLandscape ? 28 : 16)
         .padding(.bottom, 12)
     }
 
