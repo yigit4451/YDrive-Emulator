@@ -236,6 +236,10 @@ struct GameLibraryView: View {
         GridItem(.adaptive(minimum: 155, maximum: 195), spacing: 16)
     ]
 
+    private let landscapeColumns = [
+        GridItem(.adaptive(minimum: 165, maximum: 220), spacing: 16)
+    ]
+
     /// Red gallery icon with an xmark at its bottom-right corner, used for "Remove Artwork" in the card menu.
     private static let removeArtworkIcon: UIImage = {
         let photoCfg = UIImage.SymbolConfiguration(pointSize: 15, weight: .regular)
@@ -539,22 +543,33 @@ struct GameLibraryView: View {
                     .padding(.top, topChromeHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 0) {
-                        ForEach(availableConsoles) { console in
-                            consolePage(for: console, applyingSearch: isSearching && console == selectedConsole)
-                                .containerRelativeFrame(.horizontal)
-                                .id(console)
+                GeometryReader { geometry in
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 0) {
+                                ForEach(availableConsoles) { console in
+                                    consolePage(for: console, applyingSearch: isSearching && console == selectedConsole)
+                                        .frame(width: geometry.size.width)
+                                        .id(console)
+                                }
+                            }
+                            .scrollTargetLayout()
+                        }
+                        .scrollTargetBehavior(.paging)
+                        .scrollPosition(id: Binding<LibraryConsoleTab?>(
+                            get: { selectedConsole },
+                            set: { if let newValue = $0 { selectedConsole = newValue } }
+                        ))
+                        .scrollDisabled(isSearching)
+                        .onChange(of: geometry.size) { _, _ in
+                            var transaction = Transaction()
+                            transaction.disablesAnimations = true
+                            withTransaction(transaction) {
+                                proxy.scrollTo(selectedConsole, anchor: .leading)
+                            }
                         }
                     }
-                    .scrollTargetLayout()
                 }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: Binding<LibraryConsoleTab?>(
-                    get: { selectedConsole },
-                    set: { if let newValue = $0 { selectedConsole = newValue } }
-                ))
-                .scrollDisabled(isSearching)
                 .ignoresSafeArea(.container, edges: [.top, .bottom])
             }
 
@@ -916,7 +931,7 @@ struct GameLibraryView: View {
 
     // MARK: – Game Grid
     private func gameGrid(games: [GameItem]) -> some View {
-        LazyVGrid(columns: columns, spacing: 16) {
+        LazyVGrid(columns: isLandscape ? landscapeColumns : columns, spacing: 16) {
             ForEach(games) { game in
                 Button {
                     launchGame(game)
