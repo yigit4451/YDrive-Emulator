@@ -635,7 +635,8 @@ struct GameLibraryView: View {
                         gameList(games: pageGames)
                     }
                 }
-                .padding(.top, topChromeHeight + (isLandscape ? 24 : 32))
+                .padding(.top, isSearching ? max(topChromeHeight - 44, 0) : topChromeHeight + (isLandscape ? 24 : 32))
+                .animation(.easeInOut(duration: 0.25), value: isSearching)
                 .padding(.bottom, 112)
             }
         }
