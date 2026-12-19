@@ -146,15 +146,24 @@ private struct DockLiquidGlassCircleModifier: ViewModifier {
 private struct LibraryConsoleScrollPage<Content: View>: View {
     let fadeColor: Color
     let isSearching: Bool
+    var onTopScrolledChange: ((Bool) -> Void)? = nil
     @ViewBuilder let content: () -> Content
     @State private var bottomProgress: Double = 0
+    @State private var isTopScrolled: Bool = false
 
     var body: some View {
         ScrollView {
             content()
         }
         .scrollEdgeEffectStyle(isSearching ? .soft : .hard, for: .top)
+        .scrollEdgeEffectHidden(!isTopScrolled, for: .top)
         .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            (geo.contentOffset.y + geo.contentInsets.top) > 1
+        } action: { _, newValue in
+            isTopScrolled = newValue
+            onTopScrolledChange?(newValue)
+        }
         .onScrollGeometryChange(for: Double.self) { geo in
             let remainingBottom = max(0, geo.contentSize.height - geo.visibleRect.maxY)
             let isScrollable = geo.contentSize.height > geo.visibleRect.height + 4
@@ -197,6 +206,7 @@ struct GameLibraryView: View {
     @State private var isScrubbingPages = false
     @State private var pageCapsuleWidth: CGFloat = 0
     @State private var isSearchExpanded = false
+    @State private var scrolledPages: [LibraryConsoleTab: Bool] = [:]
     @FocusState private var isSearchFocused: Bool
 
     @State private var showingRenameAlert = false
@@ -533,6 +543,7 @@ struct GameLibraryView: View {
                         .scrollDisabled(isSearching)
                         .ignoresSafeArea(.container)
                         .scrollEdgeEffectStyle(isSearching ? .soft : .hard, for: .top)
+                        .scrollEdgeEffectHidden(!(scrolledPages[selectedConsole] ?? false), for: .top)
                         .scrollEdgeEffectStyle(.soft, for: .bottom)
                         .onChange(of: geometry.size) { _, _ in
                             var transaction = Transaction()
@@ -597,7 +608,10 @@ struct GameLibraryView: View {
         } else {
             LibraryConsoleScrollPage(
                 fadeColor: envColorScheme == .dark ? .black : Color(UIColor.systemGroupedBackground),
-                isSearching: isSearching
+                isSearching: isSearching,
+                onTopScrolledChange: { isScrolled in
+                    scrolledPages[console] = isScrolled
+                }
             ) {
                 VStack(alignment: .leading, spacing: 0) {
                     if viewMode == "grid" {
