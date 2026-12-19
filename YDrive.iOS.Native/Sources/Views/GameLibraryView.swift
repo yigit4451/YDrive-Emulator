@@ -470,6 +470,7 @@ struct GameLibraryView: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: Circle())
+                .contentShape(Circle())
                 .accessibilityLabel(NSLocalizedString("settings", comment: ""))
 
                 Spacer(minLength: 0)
@@ -485,6 +486,7 @@ struct GameLibraryView: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: Circle())
+                .contentShape(Circle())
                 .accessibilityLabel(Text(NSLocalizedString("library.add_rom", comment: "")))
             }
         }
@@ -751,6 +753,7 @@ struct GameLibraryView: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: Circle())
+                .contentShape(Circle())
                 .accessibilityLabel(viewMode == "grid" ? Text(NSLocalizedString("library.list_view", comment: "")) : Text(NSLocalizedString("library.grid_view", comment: "")))
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
 
