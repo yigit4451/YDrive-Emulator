@@ -916,7 +916,7 @@ struct GameLibraryView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 32)
-        .padding(.top, isSearchFocused ? 48 : 0)
+        .padding(.top, isSearchFocused ? (isLandscape ? 68 : 48) : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isSearchFocused ? .top : .center)
         .animation(.easeInOut(duration: 0.25), value: isSearchFocused)
     }
