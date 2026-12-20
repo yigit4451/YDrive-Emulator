@@ -896,6 +896,10 @@ struct GameLibraryView: View {
     // MARK: – No Results State
     private var noResultsState: some View {
         VStack(spacing: 14) {
+            if !isSearchFocused {
+                Spacer(minLength: 0)
+            }
+
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 52))
                 .foregroundStyle(.tertiary)
@@ -912,8 +916,9 @@ struct GameLibraryView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 32)
-        .padding(.top, 48)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, isSearchFocused ? 48 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isSearchFocused ? .top : .center)
+        .animation(.easeInOut(duration: 0.25), value: isSearchFocused)
     }
 
     // MARK: – Game Grid
