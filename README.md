@@ -53,12 +53,6 @@ Built from the ground up for modern iOS (iOS 26+) using native Apple frameworks:
 Download the latest pre-built `.ipa` from the [GitHub Releases](https://github.com/yigit4451/YDrive-Emulator/releases) page:
 - `YDrive.ipa` (Ad-hoc signed for AltStore, Sideloadly, or TrollStore)
 
-
-### Windows
-1. Download the latest `YDrive_Emulator_v*.zip` from [GitHub Releases](https://github.com/yigit4451/YDrive-Emulator/releases).
-2. Extract the archive to any folder.
-3. Launch `YDrive.exe`.
-
 ---
 
 ## 🛠️ Building from Source
