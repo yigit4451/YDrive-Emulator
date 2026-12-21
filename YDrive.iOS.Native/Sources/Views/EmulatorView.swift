@@ -1320,7 +1320,7 @@ struct OnScreenControlsView: View {
         }
         .scaleEffect(isPressed ? 0.92 : 1.0)
         .opacity(isPressed ? activeOpacity : baseOpacity)
-        .animation(.linear(duration: 0.05), value: isPressed)
+        .animation(.easeOut(duration: 0.08), value: isPressed)
         .frame(width: hitWidth, height: hitHeight)
     }
 
