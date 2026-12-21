@@ -39,6 +39,29 @@ CATEGORIES = {"developer", "entertainment", "games", "lifestyle", "other",
               "photo-video", "social", "utilities"}
 HEX_RE = re.compile(r"^#?[0-9A-Fa-f]{6}$")
 VERSION_RE = re.compile(r"^[0-9]+(\.[0-9]+)*$")
+SHA256_RE = re.compile(r"^[0-9A-Fa-f]{64}$")
+
+
+def clean_release_notes(text: str) -> str:
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    cleaned_lines: list[str] = []
+    for raw_line in normalized.split("\n"):
+        line = raw_line.rstrip()
+        if re.match(r"^\s*```", line):
+            continue
+        if re.match(r"^\s*([-*_])\1{2,}\s*$", line):
+            continue
+        line = re.sub(r"^\s*#{1,6}\s+", "", line)
+        line = re.sub(r"^(\s*)[-*]\s+", r"\1• ", line)
+        line = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", lambda m: m.group(1) if m.group(1) == m.group(2) else f"{m.group(1)} ({m.group(2)})", line)
+        line = re.sub(r"`([^`]+)`", r"\1", line)
+        line = re.sub(r"\*\*([^*]+)\*\*", r"\1", line)
+        line = re.sub(r"__([^_]+)__", r"\1", line)
+        line = re.sub(r"\*([^*\n]+)\*", r"\1", line)
+        cleaned_lines.append(line)
+    result = "\n".join(cleaned_lines)
+    result = re.sub(r"\n{3,}", "\n\n", result)
+    return result.strip()
 
 
 class SourceError(Exception):
@@ -156,7 +179,8 @@ def build_source(meta: dict, releases: list[dict], pages_url: str,
         published = rel.get("published_at")
         if not published:
             raise SourceError(f"{tag}: release has no published_at date")
-        notes = (rel.get("body") or "").strip() or (rel.get("name") or f"YDrive {version}")
+        raw_notes = (rel.get("body") or "").strip()
+        notes = clean_release_notes(raw_notes) if raw_notes else (rel.get("name") or f"YDrive {version}")
 
         entry = {
             "version": version,
@@ -167,6 +191,9 @@ def build_source(meta: dict, releases: list[dict], pages_url: str,
             "size": int(ipa["size"]),
             "minOSVersion": vmeta["minOSVersion"],
         }
+        sha256 = vmeta.get("sha256")
+        if isinstance(sha256, str) and sha256.strip():
+            entry["sha256"] = sha256.strip().lower()
         entries.append((published, entry, vmeta.get("appPermissions") or {}))
 
     if not entries:
@@ -312,6 +339,8 @@ def validate_source(src: dict) -> list[str]:
             for k in ("version", "minOSVersion"):
                 if k in v and not VERSION_RE.match(str(v[k])):
                     errs.append(f"{vw}.{k}: not a dotted version number")
+            if "sha256" in v and not SHA256_RE.match(str(v["sha256"])):
+                errs.append(f"{vw}.sha256: not a 64-character hex digest")
             key = (v.get("version"), v.get("buildVersion"))
             if key in seen:
                 errs.append(f"{vw}: duplicate version/build {key}")
@@ -335,8 +364,15 @@ def self_test() -> None:
     with open(DEFAULT_METADATA, encoding="utf-8") as f:
         meta = json.load(f)
 
-    def rel(tag, size, published, body="notes", meta_size=None, ver=None):
+    def rel(tag, size, published, body="notes", meta_size=None, ver=None, sha256=None):
         v = tag[len("ios-v"):]
+        meta_obj = {"bundleIdentifier": "com.yigit.ydrive", "version": ver or v,
+                    "buildVersion": "2", "minOSVersion": "26.0",
+                    "size": meta_size if meta_size is not None else size,
+                    "appPermissions": {"entitlements": [], "privacy": {
+                        "NSPhotoLibraryAddUsageDescription": "x"}}}
+        if sha256 is not None:
+            meta_obj["sha256"] = sha256
         return {
             "tag_name": tag, "draft": False, "name": f"YDrive {v}",
             "published_at": published, "body": body,
@@ -345,18 +381,16 @@ def self_test() -> None:
                  "browser_download_url": f"https://example.invalid/{tag}/YDrive-{v}.ipa"},
                 {"name": "altstore-version.json", "size": 10, "state": "uploaded",
                  "browser_download_url": f"https://example.invalid/{tag}/meta.json",
-                 "_meta": {"bundleIdentifier": "com.yigit.ydrive", "version": ver or v,
-                           "buildVersion": "2", "minOSVersion": "26.0",
-                           "size": meta_size if meta_size is not None else size,
-                           "appPermissions": {"entitlements": [], "privacy": {
-                               "NSPhotoLibraryAddUsageDescription": "x"}}}},
+                 "_meta": meta_obj},
             ],
         }
 
+    sample_sha = "a" * 64
+    sample_body = "## YDrive 2.1.0\r\n\r\n### What's New\r\n- **Bold:** *Italic* item.\r\n"
     fixture = [
         rel("1.1.2", 1, "2026-08-17T19:42:32Z"),            # Windows release: ignored
         rel("ios-v2.0.0", 1000, "2026-10-01T10:00:00Z"),
-        rel("ios-v2.1.0", 2000, "2026-10-10T10:00:00Z"),
+        rel("ios-v2.1.0", 2000, "2026-10-10T10:00:00Z", body=sample_body, sha256=sample_sha),
     ]
     getter = lambda a: a["_meta"]
     src = build_source(meta, fixture, "https://example.invalid/site/", getter)
@@ -365,6 +399,9 @@ def self_test() -> None:
     app = src["apps"][0]
     assert [v["version"] for v in app["versions"]] == ["2.1.0", "2.0.0"], app["versions"]
     assert app["version"] == "2.1.0" and app["size"] == 2000
+    assert app["versions"][0]["sha256"] == sample_sha
+    assert "sha256" not in app["versions"][1]
+    assert app["versions"][0]["localizedDescription"] == "YDrive 2.1.0\n\nWhat's New\n• Bold: Italic item."
     assert app["iconURL"] == "https://example.invalid/site/icon.png"
     assert app["category"] == "games"
     json.loads(json.dumps(src, ensure_ascii=False))
