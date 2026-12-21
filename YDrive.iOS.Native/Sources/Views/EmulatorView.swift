@@ -1303,23 +1303,25 @@ struct OnScreenControlsView: View {
 
         return ZStack {
             Capsule()
-                .fill(Color(white: isPressed ? 0.28 : 0.13).opacity(isPressed ? 0.75 : 0.4))
+                .fill(Color(white: isPressed ? 0.25 : 0.10).opacity(isPressed ? 0.75 : 0.35))
                 .overlay(
                     Capsule()
                         .fill(Color.white.opacity(isPressed ? 0.22 : 0.0))
                 )
                 .overlay(
                     Capsule()
-                        .strokeBorder(isPressed ? Color.white : Color(white: 0.88).opacity(0.6), lineWidth: 1.5)
+                        .strokeBorder(isPressed ? Color.white : Color(white: 0.75).opacity(0.5), lineWidth: 1.0)
                 )
             Text(label)
                 .font(.system(size: visualHeight * 0.35, weight: .bold, design: .rounded))
-                .foregroundStyle(isPressed ? Color.white : Color(white: 0.93))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .fixedSize()
         }
         .frame(width: visualWidth, height: visualHeight)
         .opacity(isPressed ? activeOpacity : baseOpacity)
-        .animation(.easeOut(duration: 0.08), value: isPressed)
         .frame(width: hitWidth, height: hitHeight)
+        .transaction { $0.animation = nil }
     }
 
     private func smallButton(
