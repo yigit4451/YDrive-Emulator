@@ -1304,23 +1304,21 @@ struct OnScreenControlsView: View {
         return ZStack {
             Capsule()
                 .fill(Color(white: isPressed ? 0.28 : 0.13).opacity(isPressed ? 0.75 : 0.4))
-                .frame(width: visualWidth, height: visualHeight)
                 .overlay(
                     Capsule()
                         .fill(Color.white.opacity(isPressed ? 0.22 : 0.0))
-                        .frame(width: visualWidth, height: visualHeight)
                 )
                 .overlay(
                     Capsule()
-                        .stroke(isPressed ? Color.white : Color(white: 0.88).opacity(0.6), lineWidth: isPressed ? 2.0 : 1.5)
+                        .strokeBorder(isPressed ? Color.white : Color(white: 0.88).opacity(0.6), lineWidth: 1.5)
                 )
             Text(label)
                 .font(.system(size: visualHeight * 0.35, weight: .bold, design: .rounded))
                 .foregroundStyle(isPressed ? Color.white : Color(white: 0.93))
         }
-        .scaleEffect(isPressed ? 0.92 : 1.0)
+        .frame(width: visualWidth, height: visualHeight)
         .opacity(isPressed ? activeOpacity : baseOpacity)
-        .animation(.linear(duration: 0.05), value: isPressed)
+        .animation(.easeOut(duration: 0.08), value: isPressed)
         .frame(width: hitWidth, height: hitHeight)
     }
 
@@ -1336,23 +1334,21 @@ struct OnScreenControlsView: View {
         return ZStack {
             Capsule()
                 .fill(Color(white: isPressed ? 0.25 : 0.10).opacity(isPressed ? 0.75 : 0.35))
-                .frame(width: visualWidth, height: visualHeight)
                 .overlay(
                     Capsule()
                         .fill(Color.white.opacity(isPressed ? 0.22 : 0.0))
-                        .frame(width: visualWidth, height: visualHeight)
                 )
                 .overlay(
                     Capsule()
-                        .stroke(isPressed ? Color.white : Color(white: 0.75).opacity(0.5), lineWidth: isPressed ? 1.5 : 1)
+                        .strokeBorder(isPressed ? Color.white : Color(white: 0.75).opacity(0.5), lineWidth: 1.0)
                 )
             Text(label)
                 .font(.system(size: visualHeight * 0.30, weight: .semibold, design: .rounded))
                 .foregroundStyle(isPressed ? Color.white : Color(white: 0.80))
         }
-        .scaleEffect(isPressed ? 0.92 : 1.0)
+        .frame(width: visualWidth, height: visualHeight)
         .opacity(isPressed ? activeOpacity : baseOpacity)
-        .animation(.linear(duration: 0.05), value: isPressed)
+        .animation(.easeOut(duration: 0.08), value: isPressed)
         .frame(width: hitWidth, height: hitHeight)
     }
     
