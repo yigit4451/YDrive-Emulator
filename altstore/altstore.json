@@ -39,7 +39,7 @@
       "title": "YDrive 1.0.4 Update",
       "identifier": "ydrive-1.0.4-update",
       "caption": "What's New:\n• Redesigned the interface with a new swipeable horizontal paging layout.\n• Fixed most known bugs.\n\nYD-Core (Experimental):\n• SEGA CD Foundation (Phase 1): Added initial SEGA CD memory mapping and Gate Array skeleton. Note: Sub-CPU and CD-ROM support are still in development; playable SEGA CD titles continue to run via PicoDrive.",
-      "date": "2026-12-21T03:20:00Z",
+      "date": "2026-12-21T03:24:28Z",
       "tintColor": "#005FD9",
       "imageURL": "https://yigit4451.github.io/YDrive-Emulator/icon.png",
       "appID": "com.yigit.ydrive",
