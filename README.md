@@ -29,13 +29,6 @@ Built from the ground up for modern iOS (iOS 26+) using native Apple frameworks:
 - **Saves & BIOS:** Full save state management with visual slots and built-in BIOS verification manager.
 - **Distribution:** Distributed via GitHub Releases (`.ipa`) and official **AltStore Classic Source**.
 
-### 💻 Windows (.NET 8 & WPF)
-- **Architecture:** C# (.NET 8) with WPF (Windows Presentation Foundation) and MVVM pattern.
-- **Audio:** High-resolution audio output via `NAudio`.
-- **Renderer:** Direct WriteableBitmap frame rendering.
-- **Scraper:** Automatic box art and title metadata downloader using TheGamesDB API.
-- **Languages:** Full dynamic localization in **English** and **Turkish**.
-
 ---
 
 ## 🚀 Installation & Distribution
@@ -56,13 +49,6 @@ Download the latest pre-built `.ipa` from the [GitHub Releases](https://github.c
 ---
 
 ## 🛠️ Building from Source
-
-### Building the Windows Project
-Prerequisites: [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-```bash
-dotnet build YDrive.sln -c Release
-```
-The compiled application and cores will be output to `bin/Release/win-x64/`.
 
 ### Building the Native iOS Project
 Prerequisites: macOS with Xcode 16+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
