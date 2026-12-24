@@ -1,6 +1,6 @@
 # 🎮 YDrive Emulator
 
-**YDrive** is a modern, high-performance, open-source **SEGA Console Emulator** and game library manager developed for **Windows** and **iOS**.
+**YDrive** is a modern, high-performance, open-source **SEGA Console Emulator** and game library manager developed for **iOS**.
 
 Designed with sleek aesthetics, automated metadata scraping, low-latency audio, and accurate Libretro emulation cores, YDrive brings retro SEGA classics to modern devices.
 
