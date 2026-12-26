@@ -16,11 +16,13 @@ let romUTTypes: [UTType] = [
     UTType(filenameExtension: "cue"),
 ].compactMap { $0 }
 
-private enum LibraryConsoleTab: String, Hashable, Identifiable {
+private enum LibraryConsoleTab: String, CaseIterable, Hashable, Identifiable {
     case all
     case genesis
-    case masterSystem
+    case sega32X
     case segaCD
+    case masterSystem
+    case gameGear
 
     var id: String { rawValue }
 
@@ -30,10 +32,14 @@ private enum LibraryConsoleTab: String, Hashable, Identifiable {
             return LocalizationHelper.string("library.console.all", default: "All")
         case .genesis:
             return "SEGA Genesis"
-        case .masterSystem:
-            return "SEGA Master System"
+        case .sega32X:
+            return "SEGA 32X"
         case .segaCD:
             return "SEGA CD"
+        case .masterSystem:
+            return "SEGA Master System"
+        case .gameGear:
+            return "SEGA Game Gear"
         }
     }
 
@@ -43,10 +49,14 @@ private enum LibraryConsoleTab: String, Hashable, Identifiable {
             return LocalizationHelper.string("library.console.all", default: "All")
         case .genesis:
             return "Genesis"
-        case .masterSystem:
-            return "Master System"
+        case .sega32X:
+            return "32X"
         case .segaCD:
             return "SEGA CD"
+        case .masterSystem:
+            return "Master System"
+        case .gameGear:
+            return "Game Gear"
         }
     }
 
@@ -56,11 +66,23 @@ private enum LibraryConsoleTab: String, Hashable, Identifiable {
             return nil
         case .genesis:
             return "SEGA Genesis"
-        case .masterSystem:
-            return "SEGA Master System"
+        case .sega32X:
+            return "SEGA 32X"
         case .segaCD:
             return "SEGA CD"
+        case .masterSystem:
+            return "SEGA Master System"
+        case .gameGear:
+            return "SEGA Game Gear"
         }
+    }
+
+    func matches(consoleName: String) -> Bool {
+        guard let filterName = consoleFilterName else {
+            return true
+        }
+        return consoleName.trimmingCharacters(in: .whitespacesAndNewlines)
+            .caseInsensitiveCompare(filterName) == .orderedSame
     }
 }
 
@@ -200,7 +222,6 @@ struct GameLibraryView: View {
     @AppStorage("appTheme") private var appTheme = "system"
     @AppStorage("libraryViewMode") private var viewMode = "grid" // "grid" or "list"
     @AppStorage("lastPlayedFileName") private var lastPlayedFileName = ""
-    @AppStorage(CoreSettings.enableExperimentalKey) private var enableExperimentalCore = false
 
     @State private var selectedConsole: LibraryConsoleTab = .all
     @State private var isScrubbingPages = false
@@ -224,17 +245,9 @@ struct GameLibraryView: View {
     @StateObject private var shareManager = RomShareManager.shared
 
     private var availableConsoles: [LibraryConsoleTab] {
-        var tabs: [LibraryConsoleTab] = [.all]
-        if viewModel.games.contains(where: { $0.consoleName == LibraryConsoleTab.genesis.consoleFilterName }) {
-            tabs.append(.genesis)
+        LibraryConsoleTab.allCases.filter { tab in
+            tab == .all || viewModel.games.contains { tab.matches(consoleName: $0.consoleName) }
         }
-        if viewModel.games.contains(where: { $0.consoleName == LibraryConsoleTab.masterSystem.consoleFilterName }) {
-            tabs.append(.masterSystem)
-        }
-        if enableExperimentalCore && viewModel.games.contains(where: { $0.consoleName == LibraryConsoleTab.segaCD.consoleFilterName }) {
-            tabs.append(.segaCD)
-        }
-        return tabs
     }
 
     private var selectedConsoleIndex: Int {
@@ -436,11 +449,6 @@ struct GameLibraryView: View {
                         selectedConsole = .all
                     }
                 }
-                .onChange(of: enableExperimentalCore) { _, isEnabled in
-                    if !isEnabled && selectedConsole == .segaCD {
-                        selectedConsole = .all
-                    }
-                }
                 .onChange(of: isSearchExpanded) { _, expanded in
                     if !expanded {
                         if !viewModel.searchText.isEmpty {
@@ -535,14 +543,28 @@ struct GameLibraryView: View {
                         }
                         .scrollTargetBehavior(.paging)
                         .scrollPosition(id: Binding<LibraryConsoleTab?>(
-                            get: { selectedConsole },
-                            set: { if let newValue = $0 { selectedConsole = newValue } }
+                            get: { availableConsoles.contains(selectedConsole) ? selectedConsole : .all },
+                            set: { if let newValue = $0, availableConsoles.contains(newValue) { selectedConsole = newValue } }
                         ))
                         .scrollDisabled(isSearching)
                         .ignoresSafeArea(.container)
                         .scrollEdgeEffectStyle(isSearching ? .soft : .hard, for: .top)
                         .scrollEdgeEffectHidden(!(scrolledPages[selectedConsole] ?? false), for: .top)
                         .scrollEdgeEffectStyle(.soft, for: .bottom)
+                        .onChange(of: availableConsoles) { _, consoles in
+                            let target: LibraryConsoleTab
+                            if consoles.contains(selectedConsole) {
+                                target = selectedConsole
+                            } else {
+                                target = .all
+                                selectedConsole = .all
+                            }
+                            var transaction = Transaction()
+                            transaction.disablesAnimations = true
+                            withTransaction(transaction) {
+                                proxy.scrollTo(target, anchor: .leading)
+                            }
+                        }
                         .onChange(of: geometry.size) { _, _ in
                             var transaction = Transaction()
                             transaction.disablesAnimations = true
@@ -591,10 +613,10 @@ struct GameLibraryView: View {
                 return seen.insert(can).inserted
             }
         }
-        guard let filterName = console.consoleFilterName else {
+        if console == .all {
             return baseGames
         }
-        return baseGames.filter { $0.consoleName == filterName }
+        return baseGames.filter { console.matches(consoleName: $0.consoleName) }
     }
 
     @ViewBuilder
@@ -772,6 +794,7 @@ struct GameLibraryView: View {
                     }
                 }
                 .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selectedConsole)
+                .animation(.spring(response: 0.3, dampingFraction: 0.85), value: availableConsoles)
                 .padding(.horizontal, 18)
                 .frame(height: 46)
                 .contentShape(Capsule())
