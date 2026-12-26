@@ -43,7 +43,7 @@ struct SettingsView: View {
     @AppStorage("allRightShoulders")   private var allRightShoulders   = false
 
     private var appVersionString: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.4"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.5"
 
         return "v\(version)"
     }
