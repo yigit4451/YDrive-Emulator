@@ -36,6 +36,16 @@
   ],
   "news": [
     {
+      "title": "YDrive 1.0.5 Update",
+      "identifier": "ydrive-1.0.5-update",
+      "caption": "Fixed an issue where the SEGA 32X and SEGA Game Gear library tabs wouldn't appear in the dock and horizontal pager after importing ROMs.",
+      "date": "2026-12-26T17:21:51Z",
+      "tintColor": "#005FD9",
+      "imageURL": "https://yigit4451.github.io/YDrive-Emulator/icon.png",
+      "appID": "com.yigit.ydrive",
+      "url": "https://github.com/yigit4451/YDrive-Emulator/releases/tag/ios-v1.0.5"
+    },
+    {
       "title": "YDrive 1.0.4 Update",
       "identifier": "ydrive-1.0.4-update",
       "caption": "What's New:\n• Redesigned the interface with a new swipeable horizontal paging layout.\n• Fixed most known bugs.\n\nYD-Core (Experimental):\n• SEGA CD Foundation (Phase 1): Added initial SEGA CD memory mapping and Gate Array skeleton. Note: Sub-CPU and CD-ROM support are still in development; playable SEGA CD titles continue to run via PicoDrive.",
