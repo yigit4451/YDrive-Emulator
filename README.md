@@ -10,7 +10,7 @@ Open-source SEGA console emulator and game library manager for iOS (iOS 26+).
 | SEGA CD / Mega-CD | PicoDrive / YD-Core (Experimental) | ISO, BIN/CUE, and CHD formats; requires regional BIOS (`bios_CD_U.bin`, etc.) |
 | SEGA 32X | PicoDrive | 32X BIOS or high-level emulation |
 | SEGA Master System | PicoDrive / YD-Core (Experimental) | 2-button controller layout |
-| SEGA Game Gear | PicoDrive / YD-Core (Experimental) | 2-button controller layout |
+| SEGA Game Gear | PicoDrive | 2-button controller layout |
 
 ## Features
 
