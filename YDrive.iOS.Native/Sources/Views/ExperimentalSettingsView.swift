@@ -26,7 +26,6 @@ struct ExperimentalSettingsView: View {
 
     var body: some View {
         Form {
-            // ── ANA DENEYSEL ANAHTAR ──────────────────────────────────────────
             Section(
                 footer: Text("Deneysel çekirdek etkinleştirildiğinde YD-Core v1.2.0 motoru ve gelişmiş donanım seçenekleri açılır.")
             ) {
@@ -34,7 +33,6 @@ struct ExperimentalSettingsView: View {
                     .tint(.blue)
             }
 
-            // ── YD-CORE GELİŞMİŞ AYARLAR ──────────────────────────────────────
             Section(header: Text("YD-Core Gelişmiş Ayarlar")) {
                 Toggle("Doğrudan Bellek Erişimi (DMA)", isOn: $fastMemory)
                     .tint(.blue)
@@ -51,7 +49,6 @@ struct ExperimentalSettingsView: View {
             .disabled(!enableExperimentalCore)
             .opacity(enableExperimentalCore ? 1.0 : 0.45)
 
-            // ── MOTOR BİLGİSİ ─────────────────────────────────────────────────
             Section(footer: Text("YD-Core v1.2.0 • Gold Master Build")) {
                 HStack {
                     Text("Motor Mimarisi")

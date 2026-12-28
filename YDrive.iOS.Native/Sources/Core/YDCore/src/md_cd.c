@@ -2,10 +2,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ==========================================================================
- * Internal Helpers: String & Region Header Inspection
- * ========================================================================== */
-
 static bool yd_mcd_mem_contains_ci(const uint8_t *buf, size_t buf_len, const char *needle) {
     if (!buf || !needle) {
         return false;
@@ -76,10 +72,6 @@ static yd_mcd_region_t yd_mcd_parse_sega_header(const uint8_t *hdr, size_t len) 
 
     return YD_MCD_REGION_UNKNOWN;
 }
-
-/* ==========================================================================
- * Lifecycle & Reset
- * ========================================================================== */
 
 static bool yd_md_cd_ensure_buffers(yd_md_cd_t *cd) {
     if (!cd) {
@@ -167,10 +159,6 @@ void yd_md_cd_reset(yd_md_cd_t *cd) {
     memset(cd->comm_cmd, 0, sizeof(cd->comm_cmd));
     memset(cd->comm_status, 0, sizeof(cd->comm_status));
 }
-
-/* ==========================================================================
- * BIOS Loading & Region Detection (US / EU / JP)
- * ========================================================================== */
 
 yd_mcd_region_t yd_md_cd_detect_bios_region(const uint8_t *data, size_t size) {
     if (!data || size < 0x200u) {
@@ -276,10 +264,6 @@ void yd_md_cd_step_cycles(yd_md_cd_t *cd, int m68k_cycles) {
     }
 }
 
-/* ==========================================================================
- * Main-CPU Memory Window (0x000000 - 0x3FFFFF: BIOS, PRG-RAM & Word RAM)
- * ========================================================================== */
-
 uint8_t yd_md_cd_main_read8(void *ctx, uint32_t addr) {
     yd_md_cd_t *cd = (yd_md_cd_t *)ctx;
     if (!cd) {
@@ -368,10 +352,6 @@ void yd_md_cd_main_write16(void *ctx, uint32_t addr, uint16_t val) {
     yd_md_cd_main_write8(ctx, addr, (uint8_t)(val >> 8));
     yd_md_cd_main_write8(ctx, addr + 1u, (uint8_t)(val & 0xFFu));
 }
-
-/* ==========================================================================
- * Gate Array Registers (0xA12000 - 0xA1202F)
- * ========================================================================== */
 
 uint8_t yd_md_cd_gate_read8(void *ctx, uint32_t addr) {
     yd_md_cd_t *cd = (yd_md_cd_t *)ctx;

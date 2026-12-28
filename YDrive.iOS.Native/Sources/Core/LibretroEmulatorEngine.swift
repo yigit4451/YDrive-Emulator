@@ -1,22 +1,9 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  LibretroEmulatorEngine.swift
-//  YDrive iOS Native
-//
-//  Manages the full emulator lifecycle:
-//    ROM path → ObjC bridge → retro_init/load/run → frame callback → Metal
-//
-//  The emulation loop runs on a dedicated serial background DispatchQueue.
-//  All @Published state updates are dispatched to the main actor.
-//  The main thread / SwiftUI thread is NEVER blocked.
-// ─────────────────────────────────────────────────────────────────────────────
-
 import Foundation
 import UIKit
 import os
 
 private let log = Logger(subsystem: "com.yigit.ydrive", category: "EmulatorEngine")
 
-// ── Frame buffer passed to MetalEmulatorView ──────────────────────────────────
 struct EmulatorFrame: Sendable {
     /// Raw pixel data. May be nil on duplicate frames (libretro spec).
     let data: Data?
@@ -29,12 +16,10 @@ struct EmulatorFrame: Sendable {
     var producedFrame: UInt64 = 0
 }
 
-/// Consumer protocol for direct, zero-delay video frame delivery from the emulation queue to Metal
 protocol VideoFrameConsumer: AnyObject, Sendable {
     func enqueueFrame(_ frame: EmulatorFrame)
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 @MainActor
 final class LibretroEmulatorEngine: ObservableObject {
 
@@ -46,7 +31,6 @@ final class LibretroEmulatorEngine: ObservableObject {
         qos: .userInteractive
     )
 
-    // ── Video delivery hub (thread-safe, eliminates main-thread hopping) ───────
     private final class VideoFrameHub: @unchecked Sendable {
         private let lock = NSLock()
         private var _consumer: (any VideoFrameConsumer)?
@@ -108,13 +92,11 @@ final class LibretroEmulatorEngine: ObservableObject {
 
     private let videoHub = VideoFrameHub()
 
-    /// Direct consumer for video frames (MetalCoordinator)
     var videoFrameConsumer: (any VideoFrameConsumer)? {
         get { videoHub.consumer }
         set { videoHub.consumer = newValue }
     }
 
-    // ── Public state ─────────────────────────────────────────────────────────
     @Published private(set) var isRunning   = false
     @Published private(set) var isPaused    = false
     @Published private(set) var errorMessage: String?
@@ -126,7 +108,6 @@ final class LibretroEmulatorEngine: ObservableObject {
         videoHub.latestFrame
     }
     
-    /// Current frames per second
     var currentFPS: Double {
         videoHub.fps
     }
@@ -143,14 +124,12 @@ final class LibretroEmulatorEngine: ObservableObject {
         }
     }
 
-    /// Geometry reported by the core
     private(set) var videoWidth:  Int   = 320
     private(set) var videoHeight: Int   = 224
     private(set) var aspectRatio: Float = 4.0 / 3.0
     private(set) var targetFPS:   Double = 60.0
     private(set) var currentRomPath: String?
 
-    // ── Private ──────────────────────────────────────────────────────────────
     private let bridge     = YDriveLibretroBridge()
     private let audioEngine = YDriveAudioEngine()
     private var emulationQueue: DispatchQueue?
@@ -160,18 +139,10 @@ final class LibretroEmulatorEngine: ObservableObject {
     /// Incremented on every start()/stop() so late async completions can detect they are stale.
     private var sessionID = 0
 
-    // ─────────────────────────────────────────────────────────────────────────
     init() {
         log.info("[ENGINE] LibretroEmulatorEngine initialized")
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    /// Load ROM (and optional save state) and start emulation.
-    ///
-    /// - Parameters:
-    ///   - romPath: Full filesystem path to the ROM file.
-    ///   - initialSaveSlot: Optional save slot to restore immediately after ROM load (e.g. from "Continue Playing").
-    ///   - onReady: Optional MainActor callback invoked once loading succeeds or fails.
     func start(
         romPath: String,
         initialSaveSlot: Int? = nil,
@@ -188,7 +159,6 @@ final class LibretroEmulatorEngine: ObservableObject {
         errorMessage = nil
         currentRomPath = romPath
 
-        // Read persistent Experimental Settings (PicoDrive vs YD-Core v1.2.0)
         let settings = CoreSettings.current()
         let ext = URL(fileURLWithPath: romPath).pathExtension.lowercased()
         let isCueOrIso = (ext == "cue" || ext == "iso")
@@ -207,7 +177,6 @@ final class LibretroEmulatorEngine: ObservableObject {
         bridge.segaCDExperimentalEnabled  = settings.segaCDExperimental
         bridge.isPaused                   = false
 
-        // Resolve optional save state file path before entering background queue
         var resolvedSaveURL: URL? = nil
         if let slot = initialSaveSlot {
             let primaryURL = saveStateURL(for: romPath, slot: slot)
@@ -227,7 +196,6 @@ final class LibretroEmulatorEngine: ObservableObject {
 
         log.info("[ENGINE] start() — ROM: \(romPath, privacy: .public), Core: \(settings.selectedCore.rawValue, privacy: .public), initialSlot: \(initialSaveSlot ?? -1)")
 
-        // Wire up video callback before loadGame
         let hub = self.videoHub
         bridge.onVideoFrame = { @Sendable frame in
             // This is called on the emulation queue — copy data immediately
@@ -349,8 +317,6 @@ final class LibretroEmulatorEngine: ObservableObject {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    /// Stop emulation and release core resources.
     func stop() {
         guard isRunning || isStarting else { return }
         log.info("[ENGINE] stop()")
@@ -366,7 +332,6 @@ final class LibretroEmulatorEngine: ObservableObject {
 
         audioEngine.stop()
 
-        // Unload on the shared serial emulation queue
         let bridgeRef = bridge
         Self.sharedEmulationQueue.async { @Sendable in
             bridgeRef.unload()
@@ -374,20 +339,11 @@ final class LibretroEmulatorEngine: ObservableObject {
         emulationQueue = nil
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // MARK: - Input State
-    // ─────────────────────────────────────────────────────────────────────────
-    
-    /// Called from SwiftUI to update input state
     func setButton(_ buttonID: UInt32, pressed: Bool) {
         // bridge.setButton modifies atomic bitmask, safe to call from main thread
         bridge.setButton(buttonID, pressed: pressed)
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // MARK: - Game Lifecycle Actions
-    // ─────────────────────────────────────────────────────────────────────────
-    
     func setPaused(_ paused: Bool) {
         self.isPaused = paused
         // bridge.isPaused is an atomic property, safe to write from MainActor
@@ -406,10 +362,6 @@ final class LibretroEmulatorEngine: ObservableObject {
             bridgeRef.reset()
         }
     }
-    
-    // ─────────────────────────────────────────────────────────────────────────
-    // MARK: - Save / Load States
-    // ─────────────────────────────────────────────────────────────────────────
     
     nonisolated static func resolveGameFilePath(_ gameFileName: String, activeRomPath: String? = nil) -> String {
         if FileManager.default.fileExists(atPath: gameFileName) {
@@ -690,10 +642,6 @@ final class LibretroEmulatorEngine: ObservableObject {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // MARK: - Private — frame timing loop
-    // ─────────────────────────────────────────────────────────────────────────
-
     private func startFrameTimer(on queue: DispatchQueue, bridge: YDriveLibretroBridge) {
         frameTimer?.cancel()
         frameTimer = nil
@@ -718,9 +666,6 @@ final class LibretroEmulatorEngine: ObservableObject {
 
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Screenshot Generator
-// ─────────────────────────────────────────────────────────────────────────────
 enum ScreenshotGenerator {
     static func generateScreenshotImage(from frame: EmulatorFrame) -> UIImage? {
         guard let data = frame.data else { return nil }

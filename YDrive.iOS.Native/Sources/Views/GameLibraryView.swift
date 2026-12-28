@@ -220,7 +220,7 @@ struct GameLibraryView: View {
     @ObservedObject private var quickActionManager = QuickActionManager.shared
 
     @AppStorage("appTheme") private var appTheme = "system"
-    @AppStorage("libraryViewMode") private var viewMode = "grid" // "grid" or "list"
+    @AppStorage("libraryViewMode") private var viewMode = "grid"
     @AppStorage("lastPlayedFileName") private var lastPlayedFileName = ""
 
     @State private var selectedConsole: LibraryConsoleTab = .all
@@ -601,7 +601,6 @@ struct GameLibraryView: View {
         }
     }
 
-    // MARK: – Console Page
     private func games(for console: LibraryConsoleTab, applyingSearch: Bool = true) -> [GameItem] {
         let baseGames: [GameItem]
         if applyingSearch {
@@ -649,7 +648,6 @@ struct GameLibraryView: View {
         }
     }
 
-    // MARK: – Floating Bottom Console & Search Bar
     private var activeDotColor: Color {
         Color.accentColor
     }
@@ -679,7 +677,6 @@ struct GameLibraryView: View {
             if isSearchExpanded {
                 GlassEffectContainer(spacing: 8) {
                     HStack(spacing: 10) {
-                        // Left: Liquid Glass Search Capsule
                         HStack(spacing: 8) {
                             Image(systemName: "magnifyingglass")
                                 .font(.system(size: 16, weight: .medium))
@@ -720,7 +717,6 @@ struct GameLibraryView: View {
                         .frame(maxWidth: .infinity)
                         .modifier(DockLiquidGlassCapsuleModifier(interactive: false))
 
-                        // Right: Independent 44x44 Circular Liquid Glass Close Button
                         Button(action: closeSearch) {
                             Image(systemName: "xmark")
                                 .font(.title3.weight(.semibold))
@@ -743,7 +739,6 @@ struct GameLibraryView: View {
                     removal: .scale(scale: 0.94, anchor: .trailing).combined(with: .opacity)
                 ))
             } else {
-                // Leading: Circular Liquid Glass Grid/List view toggle button
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         viewMode = (viewMode == "grid") ? "list" : "grid"
@@ -764,7 +759,6 @@ struct GameLibraryView: View {
 
                 Spacer(minLength: 0)
 
-                // Center: Compact Liquid Glass console capsule (house icon for All + dots for consoles)
                 HStack(spacing: 8) {
                     ForEach(availableConsoles) { console in
                         let isSelected = (selectedConsole == console)
@@ -839,7 +833,6 @@ struct GameLibraryView: View {
 
                 Spacer(minLength: 0)
 
-                // Trailing: Circular Liquid Glass search button
                 Button {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
                         isSearchExpanded = true
@@ -868,7 +861,6 @@ struct GameLibraryView: View {
         .padding(.bottom, 8)
     }
 
-    // MARK: – Empty State
     private var emptyState: some View {
         VStack(spacing: 24) {
             Image(systemName: "gamecontroller.fill")
@@ -900,7 +892,6 @@ struct GameLibraryView: View {
         .containerRelativeFrame(.vertical, alignment: .center)
     }
 
-    // MARK: – Empty Console State
     private func emptyConsoleState(for console: LibraryConsoleTab) -> some View {
         VStack(spacing: 14) {
             Image(systemName: "gamecontroller.fill")
@@ -916,7 +907,6 @@ struct GameLibraryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: – No Results State
     private var noResultsState: some View {
         VStack(spacing: 14) {
             if !isSearchFocused {
@@ -944,7 +934,6 @@ struct GameLibraryView: View {
         .animation(.easeInOut(duration: 0.25), value: isSearchFocused)
     }
 
-    // MARK: – Game Grid
     private func gameGrid(games: [GameItem]) -> some View {
         LazyVGrid(columns: isLandscape ? landscapeColumns : columns, spacing: 16) {
             ForEach(games) { game in
@@ -965,7 +954,6 @@ struct GameLibraryView: View {
         .padding(.bottom, 16)
     }
 
-    // MARK: – Game List
     private func gameList(games: [GameItem]) -> some View {
         LazyVStack(spacing: 10) {
             ForEach(games) { game in
@@ -988,7 +976,6 @@ struct GameLibraryView: View {
 
     private func gameRow(for game: GameItem) -> some View {
         HStack(spacing: 14) {
-            // Artwork / Cover thumbnail
             ZStack {
                 if let uiImage = game.resolveCoverImage() {
                     Image(uiImage: uiImage)
@@ -1006,7 +993,6 @@ struct GameLibraryView: View {
             .frame(width: 52, height: 52)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            // Info
             VStack(alignment: .leading, spacing: 4) {
                 Text(game.title)
                     .font(.body.weight(.semibold))
@@ -1060,7 +1046,6 @@ struct GameLibraryView: View {
         }
     }
 
-    // MARK: – Context Menu Content
     @ViewBuilder
     private func contextMenuContent(for game: GameItem) -> some View {
         Button {

@@ -31,9 +31,6 @@ final class TheGamesDBClient {
 
     private init() {}
 
-    // ── Platform ID resolution ────────────────────────────────────────────────
-    /// Determines the platform ID from console name or file extension.
-    /// Defaults to Genesis (18) if unknown.
     func platformID(for consoleName: String? = nil, filename: String? = nil) -> Int {
         if let consoleName = consoleName {
             switch consoleName {
@@ -52,7 +49,6 @@ final class TheGamesDBClient {
         return 18
     }
 
-    // ── Name normalization ────────────────────────────────────────────────────
     func normalizeName(_ filename: String) -> String {
         var name = filename
         // Only strip real ROM extensions; titles like "Dr. Robotnik" must stay intact.
@@ -69,7 +65,6 @@ final class TheGamesDBClient {
         return name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    // ── Fetch ─────────────────────────────────────────────────────────────────
     struct FetchResult {
         let summary: String?
         let developer: String?
@@ -83,7 +78,6 @@ final class TheGamesDBClient {
         guard !query.isEmpty else { return nil }
 
         do {
-            // 1) Try with the platform filter, 2) retry without it if nothing found.
             var gamesArr = try await searchGames(query: query, platform: platform)
             if gamesArr.isEmpty {
                 gamesArr = try await searchGames(query: query, platform: nil)
@@ -106,7 +100,6 @@ final class TheGamesDBClient {
                 releaseYear = String(dateStr.prefix(4))
             }
 
-            // Box art
             var coverImageUrl: String? = nil
             
             var imgComponents = URLComponents(string: "https://api.thegamesdb.net/v1/Games/Images")!
@@ -145,7 +138,6 @@ final class TheGamesDBClient {
         }
     }
 
-    // ── Networking ────────────────────────────────────────────────────────────
     private func searchGames(query: String, platform: Int?) async throws -> [[String: Any]] {
         var components = URLComponents(string: "https://api.thegamesdb.net/v1/Games/ByGameName")!
         var items = [
@@ -185,7 +177,6 @@ final class TheGamesDBClient {
     private static let minYear = 1983
     private static let maxYear = 1999
 
-    // ── Scoring ───────────────────────────────────────────────────────────────
     private func scoreMatch(title: String, query: String) -> Int {
         let t = normalizeName(title).lowercased()
         let q = query.lowercased()

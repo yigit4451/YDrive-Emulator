@@ -2,11 +2,6 @@ import SwiftUI
 import UIKit
 import Foundation
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Zip Archiver (Pure Swift + zlib)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Creates standard PKWARE .zip archives from one or more files using zlib Deflate compression.
 enum ZipArchiver {
 
     private struct Entry {
@@ -20,7 +15,6 @@ enum ZipArchiver {
         let localHeaderOffset: UInt32
     }
 
-    /// Compresses data using raw DEFLATE (windowBits = -15). Returns nil if compression fails.
     private static func deflateData(_ input: Data) -> Data? {
         guard !input.isEmpty else { return Data() }
 
@@ -68,7 +62,6 @@ enum ZipArchiver {
         return output
     }
 
-    /// Converts a Foundation Date to MS-DOS 16-bit time and date formats.
     private static func dosDateTime(from date: Date) -> (time: UInt16, date: UInt16) {
         let cal = Calendar.current
         let comps = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
@@ -84,7 +77,6 @@ enum ZipArchiver {
         return (dosTime, dosDate)
     }
 
-    /// Archives `files` into a .zip file at `destinationURL`.
     static func createZip(from files: [(url: URL, relativePath: String)], to destinationURL: URL) throws {
         var zipData = Data()
         var entries: [Entry] = []
@@ -96,7 +88,6 @@ enum ZipArchiver {
             let fileData = try Data(contentsOf: item.url)
             let uncompressedSize = UInt32(fileData.count)
 
-            // Compute standard CRC32
             let crcValue: UInt32 = fileData.withUnsafeBytes { raw in
                 if let base = raw.bindMemory(to: Bytef.self).baseAddress {
                     return UInt32(crc32(0, base, uInt(fileData.count)))
@@ -104,7 +95,6 @@ enum ZipArchiver {
                 return 0
             }
 
-            // Deflate compression
             let (compressionMethod, dataToWrite): (UInt16, Data) = {
                 if let deflated = deflateData(fileData), deflated.count < fileData.count {
                     return (8 /* Deflate */, deflated)
@@ -117,7 +107,6 @@ enum ZipArchiver {
             let pathData = Data(item.relativePath.utf8)
             let localHeaderOffset = UInt32(zipData.count)
 
-            // ── Local File Header ──
             zipData.appendLE(UInt32(0x04034b50))       // Signature
             zipData.appendLE(UInt16(20))               // Version needed (2.0)
             zipData.appendLE(UInt16(0x0800))           // Bit 11 = UTF-8 filename
@@ -144,7 +133,6 @@ enum ZipArchiver {
             ))
         }
 
-        // ── Central Directory ──
         let cdOffset = UInt32(zipData.count)
         var cdData = Data()
 
@@ -172,7 +160,6 @@ enum ZipArchiver {
 
         zipData.append(cdData)
 
-        // ── End of Central Directory Record ──
         zipData.appendLE(UInt32(0x06054b50))          // Signature
         zipData.appendLE(UInt16(0))                   // Number of this disk
         zipData.appendLE(UInt16(0))                   // Disk with start of CD
@@ -196,10 +183,6 @@ private extension Data {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Rom Share Manager
-// ─────────────────────────────────────────────────────────────────────────────
-
 @MainActor
 final class RomShareManager: ObservableObject {
     static let shared = RomShareManager()
@@ -212,7 +195,6 @@ final class RomShareManager: ObservableObject {
     @Published var shareItem: ShareItem?
     @Published var isArchiving: Bool = false
 
-    /// Cleans special characters from title to create a safe filename.
     private func sanitizeFileName(_ title: String) -> String {
         let invalidCharacters = CharacterSet(charactersIn: "\\/:*?\"<>|")
         let cleaned = title.components(separatedBy: invalidCharacters).joined(separator: "_")
@@ -220,7 +202,6 @@ final class RomShareManager: ObservableObject {
         return trimmed.isEmpty ? "ROM" : trimmed
     }
 
-    /// Prepares a .zip archive of the given game and sets `shareItem` to trigger the iOS share sheet.
     func share(game: GameItem) {
         let primaryURL = URL(fileURLWithPath: game.fileName)
         guard FileManager.default.fileExists(atPath: primaryURL.path) else {
@@ -235,7 +216,6 @@ final class RomShareManager: ObservableObject {
         isArchiving = true
 
         Task.detached(priority: .userInitiated) {
-            // If the game file is already a .zip archive, share it directly or copy as <Title>.zip
             if primaryURL.pathExtension.lowercased() == "zip" {
                 do {
                     if FileManager.default.fileExists(atPath: targetZipURL.path) {
@@ -247,7 +227,6 @@ final class RomShareManager: ObservableObject {
                         self.shareItem = ShareItem(url: targetZipURL)
                     }
                 } catch {
-                    // Fallback to sharing original zip URL directly
                     await MainActor.run {
                         self.isArchiving = false
                         self.shareItem = ShareItem(url: primaryURL)
@@ -272,7 +251,6 @@ final class RomShareManager: ObservableObject {
                 }
             }
 
-            // Fallback: archive the single ROM file
             if filesToArchive.isEmpty {
                 filesToArchive.append((url: primaryURL, relativePath: primaryURL.lastPathComponent))
             }
@@ -292,7 +270,6 @@ final class RomShareManager: ObservableObject {
         }
     }
 
-    /// Prepares a .zip archive of a save state (including state and screenshot) and triggers share sheet.
     func shareSaveState(gameFileName: String, slot: Int) {
         let gameURL = URL(fileURLWithPath: gameFileName)
         let gameDir = gameURL.deletingLastPathComponent()
@@ -352,10 +329,6 @@ final class RomShareManager: ObservableObject {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Activity View Controller (iOS Share Sheet)
-// ─────────────────────────────────────────────────────────────────────────────
-
 struct ActivityViewController: UIViewControllerRepresentable {
     let activityItems: [Any]
     let applicationActivities: [UIActivity]? = nil
@@ -367,10 +340,6 @@ struct ActivityViewController: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Share Loading HUD Overlay
-// ─────────────────────────────────────────────────────────────────────────────
 
 struct ShareLoadingHUD: View {
     var body: some View {

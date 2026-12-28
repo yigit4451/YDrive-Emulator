@@ -4,9 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ==========================================================================
- * Global Libretro Core State & Registered Host Callbacks
- * ========================================================================== */
 static yd_core_t                 *g_core                = NULL;
 static retro_environment_t        g_environ_cb          = NULL;
 static retro_video_refresh_t      g_video_cb            = NULL;
@@ -22,10 +19,6 @@ static bool    g_opt_force_6button       = false;
 static int16_t g_prev_audio_l            = 0;
 static int16_t g_prev_audio_r            = 0;
 static int16_t g_interp_pcm[YD_PSG_MAX_SAMPLES_PER_FRAME * 2u];
-
-/* ==========================================================================
- * Internal Helpers: Core Options & Input Polling
- * ========================================================================== */
 
 static bool yd_str_ends_with_ci(const char *str, const char *suffix) {
     if (!str || !suffix) {
@@ -145,10 +138,6 @@ static void yd_retro_poll_inputs(void) {
         }
     }
 }
-
-/* ==========================================================================
- * Namespaced YD-Core Libretro Implementation (`yd_retro_*`)
- * ========================================================================== */
 
 RETRO_API unsigned RETRO_CALLCONV yd_retro_api_version(void) {
     return RETRO_API_VERSION;

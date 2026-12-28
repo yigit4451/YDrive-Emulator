@@ -132,7 +132,6 @@ final class GameLibraryViewModel: ObservableObject {
 
         let canonicalDest = dest.resolvingSymlinksInPath().path
 
-        // Check if game is already in library (by canonical path, or same title + filename)
         if let existingIdx = games.firstIndex(where: {
             URL(fileURLWithPath: $0.fileName).resolvingSymlinksInPath().path == canonicalDest ||
             ($0.title.caseInsensitiveCompare(name) == .orderedSame &&
@@ -176,7 +175,6 @@ final class GameLibraryViewModel: ObservableObject {
         let fileURL = URL(fileURLWithPath: game.fileName)
         let gameFolder = fileURL.deletingLastPathComponent()
 
-        // If game is in its own subfolder inside ROM's, delete the entire folder
         if gameFolder.lastPathComponent != "ROM's" && gameFolder.path.contains("ROM's") {
             try? FileManager.default.removeItem(at: gameFolder)
         } else {
@@ -190,7 +188,6 @@ final class GameLibraryViewModel: ObservableObject {
         saveLibrary()
     }
 
-    /// Scans the app's Documents directory (exposed in the Files app) for any ROM files added manually.
     func syncWithDocumentsDirectory() {
         let docs = Self.documentsDirectory
         let romsDir = Self.romsDirectory
@@ -202,7 +199,6 @@ final class GameLibraryViewModel: ObservableObject {
 
         var updated = false
 
-        // ── 1. Migration of BIOS files from root to BIOS/ ──
         if let rootFiles = try? fm.contentsOfDirectory(at: docs, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) {
             for file in rootFiles {
                 let lowerName = file.lastPathComponent.lowercased()
@@ -217,7 +213,6 @@ final class GameLibraryViewModel: ObservableObject {
             }
         }
 
-        // ── 2. Migration of loose ROM files from root to ROM's/<Game>/ ──
         if let rootFiles = try? fm.contentsOfDirectory(at: docs, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) {
             for file in rootFiles {
                 let ext = file.pathExtension.lowercased()
@@ -249,7 +244,6 @@ final class GameLibraryViewModel: ObservableObject {
             }
         }
 
-        // ── 2.5 Migration of files from Documents/Inbox/ (if iOS imported via AirDrop/Open In) ──
         let inboxDir = docs.appendingPathComponent("Inbox", isDirectory: true)
         if fm.fileExists(atPath: inboxDir.path),
            let inboxFiles = try? fm.contentsOfDirectory(at: inboxDir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) {
@@ -269,7 +263,6 @@ final class GameLibraryViewModel: ObservableObject {
             try? fm.removeItem(at: inboxDir)
         }
 
-        // ── 3. Migration of loose ROM files directly in ROM's/ (not in subfolders) ──
         if let romsRootFiles = try? fm.contentsOfDirectory(at: romsDir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) {
             for file in romsRootFiles {
                 guard let vals = try? file.resourceValues(forKeys: [.isRegularFileKey]), vals.isRegularFile == true else { continue }
@@ -293,7 +286,6 @@ final class GameLibraryViewModel: ObservableObject {
             }
         }
 
-        // ── 4. Migration of old Saves/ folder to corresponding game folders ──
         let legacySavesDir = docs.appendingPathComponent("Saves", isDirectory: true)
         if fm.fileExists(atPath: legacySavesDir.path),
            let saveFiles = try? fm.contentsOfDirectory(at: legacySavesDir, includingPropertiesForKeys: nil) {
@@ -319,7 +311,6 @@ final class GameLibraryViewModel: ObservableObject {
             }
         }
 
-        // ── 5. Discover all games in ROM's/ subfolders ──
         var currentGames: [GameItem] = []
         for var game in games {
             if fm.fileExists(atPath: game.fileName) {
@@ -386,7 +377,6 @@ final class GameLibraryViewModel: ObservableObject {
 
             let title = (folder.lastPathComponent != "ROM's") ? folder.lastPathComponent : primaryRom.deletingPathExtension().lastPathComponent
             
-            // Also ensure we don't add duplicate by matching title & filename
             if currentGames.contains(where: {
                 $0.title.caseInsensitiveCompare(title) == .orderedSame &&
                 URL(fileURLWithPath: $0.fileName).lastPathComponent == primaryRom.lastPathComponent
@@ -422,7 +412,6 @@ final class GameLibraryViewModel: ObservableObject {
             }
         }
 
-        // Deduplicate currentGames by canonical path
         var uniqueGames: [GameItem] = []
         var seenCanonical = Set<String>()
         for game in currentGames {
@@ -528,13 +517,11 @@ final class GameLibraryViewModel: ObservableObject {
         }
     }
 
-    // ── Console Detection ─────────────────────────────────────────────────────
     static func detectConsole(url: URL, title: String? = nil) -> String {
         let ext = url.pathExtension.lowercased()
         let filename = url.lastPathComponent.lowercased()
         let gameTitle = (title ?? url.deletingPathExtension().lastPathComponent).lowercased()
 
-        // 1. Direct extension match
         switch ext {
         case "32x":
             return "SEGA 32X"
@@ -553,7 +540,6 @@ final class GameLibraryViewModel: ObservableObject {
             break
         }
 
-        // 2. Binary header inspection (for .bin, .rom, or unknown extensions)
         if FileManager.default.fileExists(atPath: url.path) {
             if check32XHeader(at: url) {
                 return "SEGA 32X"
@@ -566,30 +552,24 @@ final class GameLibraryViewModel: ObservableObject {
             }
         }
 
-        // 3. Filename / Title pattern heuristics
         let searchString = "\(filename) \(gameTitle)"
         
-        // 32X hints
         if searchString.contains("(32x)") || searchString.contains("[32x]") || searchString.contains(" 32x") || searchString.contains("-32x") {
             return "SEGA 32X"
         }
         
-        // Master System hints
         if searchString.contains("(sms)") || searchString.contains("[sms]") || searchString.contains("master system") || searchString.contains("(ms)") {
             return "SEGA Master System"
         }
         
-        // Game Gear hints
         if searchString.contains("(gg)") || searchString.contains("[gg]") || searchString.contains("game gear") {
             return "SEGA Game Gear"
         }
         
-        // Sega CD hints
         if searchString.contains("(sega cd)") || searchString.contains("[sega cd]") || searchString.contains("mega-cd") || searchString.contains("sega cd") || searchString.contains("(scd)") {
             return "SEGA CD"
         }
 
-        // Default
         return "SEGA Genesis"
     }
 

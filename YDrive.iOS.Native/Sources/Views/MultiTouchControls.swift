@@ -3,17 +3,9 @@ import UIKit
 import UIKit.UIGestureRecognizerSubclass
 import ObjectiveC.runtime
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Touch regions
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// One touch-sensitive area of the on-screen gamepad, expressed in the
-/// coordinate space of `TouchControlSurface`.
 struct TouchRegion: Equatable {
     enum Kind: Equatable {
-        /// A single RetroPad button.
         case button(UInt32)
-        /// The directional pad (maps to UP / DOWN / LEFT / RIGHT).
         case dpad
     }
 
@@ -26,13 +18,6 @@ struct TouchRegion: Equatable {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Emulator UIViewController with System Screen Edge Gesture Deferral
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Native UIViewController subclass for the Emulator screen that binds
-/// `preferredScreenEdgesDeferringSystemGestures` (`[.bottom]` vs `[]`) and
-/// `prefersHomeIndicatorAutoHidden` (`true` vs `false`) to `SystemHomeBarManager`.
 final class EmulatorEdgeDeferringViewController: UIViewController {
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge {
         return SystemHomeBarManager.isEmulatorActiveFlag ? .bottom : []
@@ -66,10 +51,6 @@ final class EmulatorEdgeDeferringViewController: UIViewController {
         SystemHomeBarManager.shared.applyToAllWindows()
     }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Immediate Touch Shield Gesture Recognizer
-// ─────────────────────────────────────────────────────────────────────────────
 
 /// Prevents any ancestor SwiftUI / UINavigationController / UIPresentationController
 /// gesture recognizer from holding single-finger touches in `.possible` state until release,
@@ -139,12 +120,6 @@ private final class ImmediateTouchShieldRecognizer: UIGestureRecognizer {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Touch control surface (Pure UIKit touchesBegan / touchesEnded)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// A single full-screen, multi-touch UIKit view that drives the whole on-screen
-/// gamepad using `touchesBegan` / `touchesMoved` / `touchesEnded` / `touchesCancelled`.
 struct TouchControlSurface: UIViewRepresentable {
     var regions: [TouchRegion]
     var hapticEnabled: Bool = true
@@ -170,7 +145,6 @@ struct TouchControlSurface: UIViewRepresentable {
     }
 
     final class SurfaceView: UIView, UIGestureRecognizerDelegate {
-        // RetroPad IDs
         private static let idB:     UInt32 = 0
         private static let idY:     UInt32 = 1
         private static let idUp:    UInt32 = 4
@@ -220,8 +194,6 @@ struct TouchControlSurface: UIViewRepresentable {
 
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-        // MARK: Hit testing
-
         func isPointInAnyRegion(_ point: CGPoint) -> Bool {
             for region in regions {
                 if region.hitRect.contains(point) {
@@ -267,8 +239,6 @@ struct TouchControlSurface: UIViewRepresentable {
             return false
         }
 
-        // MARK: Direct UIKit touchesBegan / touchesMoved / touchesEnded / touchesCancelled
-
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             var newlyMatched = Set<UInt32>()
             // TEMP diagnostics: how long iOS took to deliver the oldest touch to us.
@@ -290,7 +260,6 @@ struct TouchControlSurface: UIViewRepresentable {
                 }
             }
 
-            // Immediately press any button entered in touchesBegan
             var triggeredHaptic = false
             for id in newlyMatched.sorted() {
                 if !pressed.contains(id) {
@@ -341,7 +310,6 @@ struct TouchControlSurface: UIViewRepresentable {
             releaseButtonsNoLongerHeld()
         }
 
-        /// Evaluates which RetroPad button IDs (or D-Pad directions) contain `point`.
         private func buttonsAtPoint(_ point: CGPoint) -> Set<UInt32> {
             var result = Set<UInt32>()
 
@@ -411,7 +379,6 @@ struct TouchControlSurface: UIViewRepresentable {
             }
         }
 
-        /// Used during `touchesMoved` (e.g. sliding thumb across D-Pad directions).
         private func recomputeForActiveTouches() {
             activeTouches = activeTouches.filter {
                 $0.phase != .ended && $0.phase != .cancelled
@@ -444,13 +411,10 @@ struct TouchControlSurface: UIViewRepresentable {
             }
         }
 
-        /// Releases every button (used when the view goes away).
         func releaseAll() {
             activeTouches.removeAll()
             releaseButtonsNoLongerHeld()
         }
-
-        // MARK: View Lifecycle & System Gesture Deferral
 
         override func didMoveToWindow() {
             super.didMoveToWindow()

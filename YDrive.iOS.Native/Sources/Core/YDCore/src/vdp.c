@@ -1,10 +1,6 @@
 #include "vdp.h"
 #include <string.h>
 
-/* ==========================================================================
- * Internal Helpers: Palette & Mode Updates
- * ========================================================================== */
-
 static void yd_vdp_update_palette_entry(yd_vdp_t *vdp, uint8_t index) {
     index &= 0x1Fu;
 
@@ -85,10 +81,6 @@ static uint8_t yd_vdp_compute_vcounter(const yd_vdp_t *vdp, uint16_t scanline) {
     }
 }
 
-/* ==========================================================================
- * Lifecycle & Configuration
- * ========================================================================== */
-
 void yd_vdp_init(yd_vdp_t *vdp) {
     if (!vdp) {
         return;
@@ -143,10 +135,6 @@ void yd_vdp_refresh_palette(yd_vdp_t *vdp) {
     }
     yd_vdp_rebuild_palette(vdp);
 }
-
-/* ==========================================================================
- * VDP Data (0xBE) & Control/Status (0xBF) Port Access
- * ========================================================================== */
 
 uint8_t yd_vdp_read_data(yd_vdp_t *vdp) {
     vdp->first_byte_latched = false;
@@ -220,10 +208,6 @@ uint8_t yd_vdp_read_vcounter(const yd_vdp_t *vdp) {
 uint8_t yd_vdp_read_hcounter(const yd_vdp_t *vdp) {
     return vdp->h_counter;
 }
-
-/* ==========================================================================
- * Scanline Renderer (Mode 4 Background Tiles + Sprites)
- * ========================================================================== */
 
 void yd_vdp_render_scanline(yd_vdp_t *vdp, uint16_t scanline) {
     if (scanline >= vdp->active_height || scanline >= YD_VDP_MAX_HEIGHT) {
@@ -404,10 +388,6 @@ void yd_vdp_render_scanline(yd_vdp_t *vdp, uint16_t scanline) {
         }
     }
 }
-
-/* ==========================================================================
- * Scanline Timing, Line Counter & Interrupt Generation
- * ========================================================================== */
 
 void yd_vdp_step_scanline(yd_vdp_t *vdp, uint16_t scanline) {
     vdp->current_scanline = scanline;

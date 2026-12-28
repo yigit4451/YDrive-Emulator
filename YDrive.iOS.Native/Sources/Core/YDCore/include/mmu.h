@@ -10,9 +10,6 @@
 extern "C" {
 #endif
 
-/* ==========================================================================
- * SEGA Master System / Game Gear Memory Map Constants
- * ========================================================================== */
 #define YD_MMU_ROM_PAGE_SIZE      0x4000u  /* 16 KB per standard ROM bank */
 #define YD_MMU_ROM_PAGE_8K_SIZE   0x2000u  /* 8 KB per Korean MSX sub-bank */
 #define YD_MMU_FIXED_ROM_LIMIT    0x0400u  /* 0x0000 - 0x03FF: Fixed 1 KB Bank 0 (SEGA Mapper) */
@@ -34,9 +31,6 @@ extern "C" {
 #define YD_MAPPER_CTRL_RAM_SYSRAM (1u << 4)/* Bit 4: Enable Cart RAM at 0xC000-0xFFFF */
 #define YD_MAPPER_CTRL_RO_ENABLE  (1u << 7)/* Bit 7: Write protection flag */
 
-/* ==========================================================================
- * Supported Cartridge Mapper Types
- * ========================================================================== */
 typedef enum yd_mapper_type {
     YD_MAPPER_SEGA        = 0, /* Standard SEGA Mapper (0xFFFC - 0xFFFF) */
     YD_MAPPER_CODEMASTERS = 1, /* Codemasters Mapper (0x0000, 0x4000, 0x8000) */
@@ -44,18 +38,12 @@ typedef enum yd_mapper_type {
     YD_MAPPER_KOREAN_MSX  = 3  /* Korean MSX 8KB Mapper (0x0000 - 0x0003) */
 } yd_mapper_type_t;
 
-/* ==========================================================================
- * External I/O Port Handler Callbacks (VDP, PSG, Joypad, Gear-to-Gear)
- * ========================================================================== */
 typedef struct yd_io_handlers {
     void    *ctx;
     uint8_t (*read_port)(void *ctx, uint8_t port);
     void    (*write_port)(void *ctx, uint8_t port, uint8_t val);
 } yd_io_handlers_t;
 
-/* ==========================================================================
- * MMU & Cartridge Mapper State Structure
- * ========================================================================== */
 typedef struct yd_mmu {
     /* Cartridge ROM Buffer (owned copy or external pointer) */
     uint8_t *rom_data;
@@ -95,10 +83,6 @@ typedef struct yd_mmu {
     /* Optional I/O Port Dispatchers */
     yd_io_handlers_t io;
 } yd_mmu_t;
-
-/* ==========================================================================
- * MMU Public API
- * ========================================================================== */
 
 /**
  * Initialize the MMU state to power-on defaults.

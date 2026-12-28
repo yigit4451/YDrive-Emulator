@@ -1,7 +1,6 @@
 import Foundation
 import UIKit
 
-// Represents a ROM / game entry in the library
 struct GameItem: Identifiable, Hashable, Codable {
     let id: UUID
     var title: String
@@ -46,7 +45,6 @@ struct GameItem: Identifiable, Hashable, Codable {
             }
         }
 
-        // Check standard cover images in the game's folder
         let gameFolder = URL(fileURLWithPath: fileName).deletingLastPathComponent()
         for candidate in ["cover.jpg", "cover.png", "cover.jpeg", "\(title).jpg", "\(title).png"] {
             let path = gameFolder.appendingPathComponent(candidate).path
@@ -55,7 +53,6 @@ struct GameItem: Identifiable, Hashable, Codable {
             }
         }
 
-        // Fallback: check in Documents root
         if let coverPath = coverImagePath,
            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
             let filename = URL(fileURLWithPath: coverPath).lastPathComponent

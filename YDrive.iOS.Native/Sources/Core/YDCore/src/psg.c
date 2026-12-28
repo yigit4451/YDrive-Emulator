@@ -1,9 +1,6 @@
 #include "psg.h"
 #include <string.h>
 
-/* ==========================================================================
- * SN76489 Logarithmic Volume Table (15 Attenuation Steps + Silence, Balanced for YM2612 Mix)
- * ========================================================================== */
 static const int16_t psg_vol_table[16] = {
     5600, 4560, 3710, 3020,
     2460, 2000, 1630, 1325,
@@ -11,9 +8,6 @@ static const int16_t psg_vol_table[16] = {
      472,  384,  312,    0
 };
 
-/* ==========================================================================
- * Internal Helper: Advance 1 PSG Clock Tick (16 Z80 T-states)
- * ========================================================================== */
 static void yd_psg_tick_internal(yd_psg_t *psg) {
     /* 1. Update Tone Channels 0, 1, 2 */
     for (int c = 0; c < 3; c++) {
@@ -59,9 +53,6 @@ static void yd_psg_tick_internal(yd_psg_t *psg) {
     }
 }
 
-/* ==========================================================================
- * Internal Helper: Mix Current Instantaneous Stereo Sample
- * ========================================================================== */
 static void yd_psg_mix_stereo(const yd_psg_t *psg, int16_t *out_left, int16_t *out_right) {
     int32_t left  = 0;
     int32_t right = 0;
@@ -93,10 +84,6 @@ static void yd_psg_mix_stereo(const yd_psg_t *psg, int16_t *out_left, int16_t *o
     *out_left  = (int16_t)left;
     *out_right = (int16_t)right;
 }
-
-/* ==========================================================================
- * Lifecycle & Configuration
- * ========================================================================== */
 
 void yd_psg_init(yd_psg_t *psg, uint32_t cpu_clock_hz, uint32_t sample_rate) {
     if (!psg) {
@@ -145,10 +132,6 @@ void yd_psg_set_clock(yd_psg_t *psg, uint32_t cpu_clock_hz, uint32_t sample_rate
         psg->sample_rate = sample_rate;
     }
 }
-
-/* ==========================================================================
- * Register Writes & Sample Generation
- * ========================================================================== */
 
 void yd_psg_write(yd_psg_t *psg, uint8_t val) {
     if (!psg) {

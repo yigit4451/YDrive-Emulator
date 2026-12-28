@@ -1,10 +1,6 @@
 #include "ym2612.h"
 #include <string.h>
 
-/* ==========================================================================
- * Internal Sine LUT, Key-Code, Detune & ADSR Rate Tables (Zero Dependencies)
- * ========================================================================== */
-
 #define YD_YM2612_DEFAULT_CLOCK_HZ 7670453u
 #define YD_YM2612_PHASE_MASK       0xFFFFFu
 
@@ -186,10 +182,6 @@ static void yd_ym2612_recalc_channel(yd_ym2612_t *ym, uint8_t ch_idx) {
     }
 }
 
-/* ==========================================================================
- * Lifecycle & Configuration
- * ========================================================================== */
-
 void yd_ym2612_init(yd_ym2612_t *ym, uint32_t clock_hz, uint32_t sample_rate) {
     if (!ym) {
         return;
@@ -249,10 +241,6 @@ void yd_ym2612_set_clock(yd_ym2612_t *ym, uint32_t clock_hz, uint32_t sample_rat
         yd_ym2612_recalc_channel(ym, c);
     }
 }
-
-/* ==========================================================================
- * Register Write Decoder & Key-On / Key-Off Engine
- * ========================================================================== */
 
 static void yd_ym2612_key_on(yd_ym2612_channel_t *ch, yd_ym2612_op_t *op) {
     /* Legato: phase is reset only on a real Key-Off -> Key-On edge. A Key-On written to an
@@ -492,10 +480,6 @@ uint8_t yd_ym2612_read_status(const yd_ym2612_t *ym) {
     }
     return ym->status;
 }
-
-/* ==========================================================================
- * FM Operator, Hardware-Calibrated Envelope & 8-Algorithm Synthesis Core
- * ========================================================================== */
 
 static uint8_t ym_get_eg_increment(uint8_t rate, uint32_t env_cnt) {
     if (rate < 4u) {

@@ -11,9 +11,6 @@
 extern "C" {
 #endif
 
-/* ==========================================================================
- * SEGA Genesis / Mega Drive VDP (Yamaha YM7101 / 315-5313, Mode 5) Constants
- * ========================================================================== */
 #define YD_MD_VDP_VRAM_SIZE        0x10000u /* 64 KB Video RAM                   */
 #define YD_MD_VDP_CRAM_WORDS       64u      /* 64 x 16-bit Color RAM (128 bytes) */
 #define YD_MD_VDP_VSRAM_WORDS      40u      /* 40 x 16-bit Vertical Scroll RAM   */
@@ -51,9 +48,6 @@ extern "C" {
 #define YD_MD_VDP_CODE_VSRAM_WRITE 0x05u
 #define YD_MD_VDP_CODE_CRAM_READ   0x08u
 
-/* ==========================================================================
- * SEGA Genesis VDP State Structure
- * ========================================================================== */
 typedef struct yd_md_vdp {
     /* Video, Color & Vertical Scroll Memory */
     uint8_t  vram[YD_MD_VDP_VRAM_SIZE];
@@ -96,10 +90,6 @@ typedef struct yd_md_vdp {
     /* 32-bit ARGB8888 Output Framebuffer (Up to 320 x 240) */
     uint32_t framebuffer[YD_MD_VDP_FB_SIZE];
 } yd_md_vdp_t;
-
-/* ==========================================================================
- * Genesis VDP Public API
- * ========================================================================== */
 
 /**
  * Initialize a Genesis VDP instance to power-on defaults (H40 320x224 NTSC).

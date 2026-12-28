@@ -2,10 +2,6 @@ import SwiftUI
 import UIKit
 import ObjectiveC.runtime
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MARK: - App & Scene Delegates for Home Screen Quick Actions
-// ─────────────────────────────────────────────────────────────────────────────
-
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
@@ -147,7 +143,6 @@ final class SystemHomeBarManager {
 
         let superCls: AnyClass? = (cls == UIViewController.self) ? nil : class_getSuperclass(cls)
 
-        // 1. preferredScreenEdgesDeferringSystemGestures: [.bottom] in game, [] in library
         let edgeSel = #selector(getter: UIViewController.preferredScreenEdgesDeferringSystemGestures)
         if let method = class_getInstanceMethod(cls, edgeSel) {
             let superMethod = superCls.flatMap { class_getInstanceMethod($0, edgeSel) }
@@ -162,7 +157,6 @@ final class SystemHomeBarManager {
             }
         }
 
-        // 2. childForScreenEdgesDeferringSystemGestures -> nil
         let childEdgeSel = #selector(getter: UIViewController.childForScreenEdgesDeferringSystemGestures)
         if let method = class_getInstanceMethod(cls, childEdgeSel) {
             let superMethod = superCls.flatMap { class_getInstanceMethod($0, childEdgeSel) }
@@ -175,7 +169,6 @@ final class SystemHomeBarManager {
             }
         }
 
-        // 3. prefersHomeIndicatorAutoHidden: true in game, false in library
         let autoHideSel = #selector(getter: UIViewController.prefersHomeIndicatorAutoHidden)
         if let method = class_getInstanceMethod(cls, autoHideSel) {
             let superMethod = superCls.flatMap { class_getInstanceMethod($0, autoHideSel) }
@@ -190,7 +183,6 @@ final class SystemHomeBarManager {
             }
         }
 
-        // 4. childForHomeIndicatorAutoHidden -> nil
         let childAutoHideSel = #selector(getter: UIViewController.childForHomeIndicatorAutoHidden)
         if let method = class_getInstanceMethod(cls, childAutoHideSel) {
             let superMethod = superCls.flatMap { class_getInstanceMethod($0, childAutoHideSel) }

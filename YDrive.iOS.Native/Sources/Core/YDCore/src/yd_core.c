@@ -2,9 +2,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ==========================================================================
- * Pointer-Free Binary Save State Blob ("YDSS" Format v2)
- * ========================================================================== */
 typedef struct yd_save_state_blob {
     /* Header */
     uint32_t magic;
@@ -176,10 +173,6 @@ static uint32_t yd_compute_fnv1a(const uint8_t *data, size_t len) {
     return hash;
 }
 
-/* ==========================================================================
- * Core Lifecycle & Subsystem Wiring
- * ========================================================================== */
-
 static uint8_t yd_md_sound_ym_read_cb(void *ctx, uint8_t port) {
     yd_core_t *core = (yd_core_t *)ctx;
     (void)port;
@@ -316,10 +309,6 @@ void yd_core_set_audio_sample_rate(yd_core_t *core, uint32_t sample_rate) {
     yd_psg_set_clock(&core->psg, core->psg.cpu_clock_hz, sample_rate);
     yd_ym2612_set_clock(&core->ym2612, core->ym2612.clock_hz, sample_rate);
 }
-
-/* ==========================================================================
- * Automatic Console Detection (Genesis vs Master System vs Game Gear)
- * ========================================================================== */
 
 yd_system_type_t yd_core_detect_system(const uint8_t *rom_data, size_t rom_size) {
     if (!rom_data || rom_size < 0x200u) {
@@ -496,9 +485,6 @@ int yd_core_run_frame(yd_core_t *core) {
 
     yd_psg_begin_frame(&core->psg);
 
-    /* ======================================================================
-     * SEGA Genesis / Mega Drive & SEGA CD Frame Execution
-     * ====================================================================== */
     if (core->system == YD_SYSTEM_MD || core->system == YD_SYSTEM_MCD) {
         yd_ym2612_begin_frame(&core->ym2612);
 
@@ -605,9 +591,6 @@ int yd_core_run_frame(yd_core_t *core) {
         return frame_executed;
     }
 
-    /* ======================================================================
-     * SEGA Master System / Game Gear Frame Execution (Z80 + Mode 4 VDP)
-     * ====================================================================== */
     uint16_t total_lines = (core->region == YD_REGION_PAL)
                            ? YD_SMS_SCANLINES_PAL
                            : YD_SMS_SCANLINES_NTSC;
@@ -639,10 +622,6 @@ int yd_core_run_frame(yd_core_t *core) {
     core->frame_count++;
     return frame_executed;
 }
-
-/* ==========================================================================
- * Save State Serialization Implementation
- * ========================================================================== */
 
 size_t yd_core_get_state_size(const yd_core_t *core) {
     (void)core;
@@ -1078,10 +1057,6 @@ bool yd_core_load_state(yd_core_t *core, const uint8_t *buffer, size_t size) {
     free(blob);
     return true;
 }
-
-/* ==========================================================================
- * Video, Audio & Input Accessors
- * ========================================================================== */
 
 const uint32_t *yd_core_get_framebuffer(const yd_core_t *core) {
     if (!core) {

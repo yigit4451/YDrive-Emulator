@@ -1,9 +1,6 @@
 #include "z80.h"
 #include <string.h>
 
-/* ==========================================================================
- * Precomputed Flag Lookup Tables
- * ========================================================================== */
 static uint8_t sz53_table[256];
 static uint8_t parity_table[256];
 static uint8_t sz53p_table[256];
@@ -32,10 +29,6 @@ static void z80_init_tables(void) {
     }
     tables_initialized = true;
 }
-
-/* ==========================================================================
- * Low-Level Memory & Bus Helpers
- * ========================================================================== */
 
 static inline uint8_t z80_rd8(z80_cpu_t *cpu, uint16_t addr) {
     return cpu->bus.read_mem ? cpu->bus.read_mem(cpu->bus.ctx, addr) : 0xFFu;
@@ -90,10 +83,6 @@ static inline void z80_out_port(z80_cpu_t *cpu, uint16_t port, uint8_t val) {
         cpu->bus.write_port(cpu->bus.ctx, port, val);
     }
 }
-
-/* ==========================================================================
- * 8-bit & 16-bit ALU Operations
- * ========================================================================== */
 
 static inline void z80_alu_add8(z80_cpu_t *cpu, uint8_t val, uint8_t cy) {
     uint8_t  a   = cpu->af.hi;
@@ -295,10 +284,6 @@ static inline void z80_alu_sbc16(z80_cpu_t *cpu, uint16_t val) {
     cpu->af.lo   = f;
 }
 
-/* ==========================================================================
- * Shift / Rotate / Bit Manipulation Helpers (CB / DDCB / FDCB)
- * ========================================================================== */
-
 static uint8_t z80_cb_shift_op(z80_cpu_t *cpu, uint8_t op, uint8_t val) {
     uint8_t res = 0u;
     uint8_t cy  = 0u;
@@ -354,10 +339,6 @@ static void z80_cb_bit(z80_cpu_t *cpu, uint8_t bit, uint8_t val, uint8_t xy_sour
     cpu->af.lo = f;
 }
 
-/* ==========================================================================
- * Register Table Accessors (r = 0..7: B, C, D, E, H, L, (HL), A)
- * ========================================================================== */
-
 static inline uint8_t z80_get_reg8(z80_cpu_t *cpu, uint8_t r) {
     switch (r & 7u) {
         case 0: return cpu->bc.hi;
@@ -410,10 +391,6 @@ static inline void z80_do_alu8(z80_cpu_t *cpu, uint8_t alu_op, uint8_t val) {
     }
 }
 
-/* ==========================================================================
- * 0xCB Prefix Executor (Bit, Shift & Rotate Operations)
- * ========================================================================== */
-
 static int z80_exec_cb(z80_cpu_t *cpu) {
     z80_inc_r(cpu);
     uint8_t op  = z80_fetch8(cpu);
@@ -444,10 +421,6 @@ static int z80_exec_cb(z80_cpu_t *cpu) {
         return (z == 6u) ? 15 : 8;
     }
 }
-
-/* ==========================================================================
- * 0xDDCB / 0xFDCB Prefix Executor (Indexed Bit Operations)
- * ========================================================================== */
 
 static int z80_exec_ddcb_fdcb(z80_cpu_t *cpu, z80_regpair_t *idx) {
     /* Note: DDCB/FDCB fetches displacement `d` BEFORE the opcode byte, and
@@ -484,10 +457,6 @@ static int z80_exec_ddcb_fdcb(z80_cpu_t *cpu, z80_regpair_t *idx) {
     }
     return 23;
 }
-
-/* ==========================================================================
- * 0xED Prefix Executor (Extended Instructions & Block Operations)
- * ========================================================================== */
 
 static int z80_exec_ed(z80_cpu_t *cpu) {
     z80_inc_r(cpu);
@@ -768,10 +737,6 @@ static int z80_exec_ed(z80_cpu_t *cpu) {
     }
 }
 
-/* ==========================================================================
- * 0xDD / 0xFD Prefix Executor (IX / IY Indexed Instructions)
- * ========================================================================== */
-
 static inline uint8_t z80_get_idx_reg8(z80_cpu_t *cpu, z80_regpair_t *idx, uint8_t r) {
     switch (r & 7u) {
         case 0: return cpu->bc.hi;
@@ -1026,10 +991,6 @@ static int z80_exec_indexed(z80_cpu_t *cpu, z80_regpair_t *idx) {
         }
     }
 }
-
-/* ==========================================================================
- * Main Opcode Executor (0x00 - 0xFF)
- * ========================================================================== */
 
 static int z80_exec_main_op(z80_cpu_t *cpu, uint8_t op) {
     /* Fast dispatch for 0x40 - 0x7F: LD r, r' and HALT */
@@ -1443,10 +1404,6 @@ static int z80_exec_main_op(z80_cpu_t *cpu, uint8_t op) {
             return 4;
     }
 }
-
-/* ==========================================================================
- * Public Lifecycle & Execution API
- * ========================================================================== */
 
 void z80_init(z80_cpu_t *cpu, const z80_bus_t *bus) {
     if (!cpu) {

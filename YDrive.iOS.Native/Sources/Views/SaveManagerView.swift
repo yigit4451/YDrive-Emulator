@@ -84,7 +84,6 @@ struct SaveManagerView: View {
     
     var body: some View {
         ZStack {
-            // Adaptive grouped background
             Color(UIColor.systemGroupedBackground)
                 .ignoresSafeArea()
 
@@ -252,10 +251,8 @@ struct SaveManagerView: View {
         }
     }
 
-    // MARK: – Save Card (2-Column Grid Item)
     private func saveCard(item: SaveSlotItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 4:3 Rounded Thumbnail Preview
             ZStack {
                 Color(UIColor.secondarySystemFill)
 
@@ -280,7 +277,6 @@ struct SaveManagerView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .padding(8)
 
-            // Slot Details
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.displayTitle)
                     .font(.system(size: 15, weight: .semibold))
@@ -307,7 +303,6 @@ struct SaveManagerView: View {
         .shadow(color: Color.black.opacity(0.10), radius: 6, y: 2)
     }
 
-    // MARK: – Empty Saves View
     private var emptySavesView: some View {
         VStack(spacing: 16) {
             ZStack {
@@ -449,7 +444,6 @@ struct SaveManagerView: View {
             let gameURL = URL(fileURLWithPath: resolvedFileName)
             let gameDir = gameURL.deletingLastPathComponent()
 
-            // 1. Check game directory for saves matching the active core
             if let files = try? FileManager.default.contentsOfDirectory(atPath: gameDir.path) {
                 for file in files {
                     if file.hasPrefix("slot") {
@@ -471,7 +465,6 @@ struct SaveManagerView: View {
                 }
             }
 
-            // 2. Check legacy Saves/ folder
             if !expectYdCore, let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                 let savesDir = docs.appendingPathComponent("Saves", isDirectory: true)
                 let safeName = resolvedFileName.replacingOccurrences(of: "/", with: "_")

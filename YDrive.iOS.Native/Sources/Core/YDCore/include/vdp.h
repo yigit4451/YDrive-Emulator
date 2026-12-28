@@ -9,9 +9,6 @@
 extern "C" {
 #endif
 
-/* ==========================================================================
- * SEGA Master System / Game Gear VDP (315-5124 / 315-5246) Constants
- * ========================================================================== */
 #define YD_VDP_VRAM_SIZE           0x4000u  /* 16 KB Video RAM */
 #define YD_VDP_CRAM_SIZE_SMS       0x20u    /* 32 Bytes Color RAM (SMS: 6-bit RGB) */
 #define YD_VDP_CRAM_SIZE_GG        0x40u    /* 64 Bytes Color RAM (GG: 12-bit RGB) */
@@ -41,9 +38,6 @@ extern "C" {
 #define YD_VDP_CODE_REG_WRITE      2u
 #define YD_VDP_CODE_CRAM_WRITE     3u
 
-/* ==========================================================================
- * VDP State Structure
- * ========================================================================== */
 typedef struct yd_vdp {
     /* Video & Color Memory */
     uint8_t  vram[YD_VDP_VRAM_SIZE];
@@ -78,10 +72,6 @@ typedef struct yd_vdp {
     /* 32-bit ARGB8888 Output Framebuffer (0xFFRRGGBB) */
     uint32_t framebuffer[YD_VDP_FB_SIZE];
 } yd_vdp_t;
-
-/* ==========================================================================
- * VDP Public API
- * ========================================================================== */
 
 /**
  * Initialize a VDP instance to power-on state.

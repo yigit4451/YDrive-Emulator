@@ -70,9 +70,6 @@ typedef struct z80_bus {
     void    (*write_port)(void *ctx, uint16_t port, uint8_t val);
 } z80_bus_t;
 
-/* ==========================================================================
- * Zilog Z80 CPU State Structure
- * ========================================================================== */
 typedef struct z80_cpu {
     /* Main Register Set (AF, BC, DE, HL) */
     z80_regpair_t af;      /* hi = A (Accumulator), lo = F (Flags) */
@@ -116,10 +113,6 @@ typedef struct z80_cpu {
     z80_bus_t bus;
 } z80_cpu_t;
 
-/* ==========================================================================
- * Inline Register & Flag Helpers
- * ========================================================================== */
-
 /* Check if one or more flag bits are set in F */
 static inline bool z80_get_flag(const z80_cpu_t *cpu, uint8_t flag_mask) {
     return (cpu->af.lo & flag_mask) != 0;
@@ -154,10 +147,6 @@ static inline void z80_update_xy_flags(z80_cpu_t *cpu, uint8_t val) {
 static inline void z80_inc_r(z80_cpu_t *cpu) {
     cpu->r = (cpu->r & 0x80u) | ((cpu->r + 1u) & 0x7Fu);
 }
-
-/* ==========================================================================
- * Core Lifecycle & Execution API
- * ========================================================================== */
 
 /**
  * Initialize a Z80 CPU instance and attach the memory/IO bus callbacks.

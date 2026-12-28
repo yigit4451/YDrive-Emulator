@@ -42,9 +42,6 @@ typedef enum yd_mcd_region {
     YD_MCD_REGION_JP      = 3  /* Japan (Mega-CD NTSC-J)         */
 } yd_mcd_region_t;
 
-/* ==========================================================================
- * SEGA CD / Mega-CD Subsystem State Structure (`yd_md_cd_t`)
- * ========================================================================== */
 typedef struct yd_md_cd {
     /* Core Memory Buffers (Dynamically allocated on init/load to keep struct compact) */
     uint8_t        *bios_rom;                       /* 128 KB Main-CPU BIOS ROM   */
@@ -85,10 +82,6 @@ typedef struct yd_md_cd {
     uint16_t        comm_cmd[8];                    /* 0xA12010 - 0xA1201F (COMM0..COMM7)  */
     uint16_t        comm_status[8];                 /* 0xA12020 - 0xA1202F (STAT0..STAT7)  */
 } yd_md_cd_t;
-
-/* ==========================================================================
- * SEGA CD / Mega-CD Public API
- * ========================================================================== */
 
 void            yd_md_cd_init(yd_md_cd_t *cd);
 void            yd_md_cd_destroy(yd_md_cd_t *cd);

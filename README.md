@@ -1,102 +1,59 @@
-# 🎮 YDrive Emulator
+# YDrive Emulator
 
-**YDrive** is a modern, high-performance, open-source **SEGA Console Emulator** and game library manager developed for **iOS**.
+Open-source SEGA console emulator and game library manager for iOS (iOS 26+).
 
-Designed with sleek aesthetics, automated metadata scraping, low-latency audio, and accurate Libretro emulation cores, YDrive brings retro SEGA classics to modern devices.
+## Supported Systems
 
----
-
-## 🌟 Supported Systems
-
-| System | Supported Core | Notes |
+| System | Core | Notes |
 |---|---|---|
-| **SEGA Genesis / Mega Drive** | PicoDrive / YD-Core (Experimental)| Full support, 3-button & 6-button controller mapping |
-| **SEGA CD / Mega-CD** | PicoDrive / YD-Core (Experimental)  | ISO/BIN/CUE/CHD format, requires BIOS (`bios_CD_U.bin`, etc.) |
-| **SEGA 32X** | PicoDrive | Full support with 32X BIOS or High-Level Emulation |
-| **SEGA Master System** | PicoDrive / YD-Core (Experimental) | 2-button controller layout, cartridge & ROM support |
+| SEGA Genesis / Mega Drive | PicoDrive / YD-Core (Experimental) | 3-button and 6-button controller layouts |
+| SEGA CD / Mega-CD | PicoDrive / YD-Core (Experimental) | ISO, BIN/CUE, and CHD formats; requires regional BIOS (`bios_CD_U.bin`, etc.) |
+| SEGA 32X | PicoDrive | 32X BIOS or high-level emulation |
+| SEGA Master System | PicoDrive / YD-Core (Experimental) | 2-button controller layout |
+| SEGA Game Gear | PicoDrive / YD-Core (Experimental) | 2-button controller layout |
 
----
+## Features
 
-## 📱 Platform Editions
+- Native Swift 6 and SwiftUI interface
+- Metal / MetalKit video rendering
+- Real-time PCM audio output via `AVAudioEngine`
+- Multi-touch on-screen controls with haptic feedback and `GCController` gamepad support
+- Save state slots with screenshots and a built-in BIOS verification manager
+- Game library with search and artwork/metadata lookup via TheGamesDB
 
-### 🍏 iOS (Native Swift & SwiftUI)
-Built from the ground up for modern iOS (iOS 26+) using native Apple frameworks:
-- **Architecture:** Pure Swift 6 with SwiftUI and Liquid Glass UI components.
-- **Renderer:** Metal and MetalKit hardware acceleration for zero-tearing frame rendering.
-- **Audio Engine:** Low-latency real-time PCM audio streaming via `AVAudioEngine`.
-- **Controls:** Multi-touch virtual on-screen gamepad with haptic feedback, plus physical gamepad support via `GCController` 
-- **Library & Scraper:** Integrated TheGamesDB artwork and metadata scraper, quick search, and visual game cards.
-- **Saves & BIOS:** Full save state management with visual slots and built-in BIOS verification manager.
-- **Distribution:** Distributed via GitHub Releases (`.ipa`) and official **AltStore Classic Source**.
+## Installation
 
----
+### AltStore Classic / SideStore
 
-## 🚀 Installation & Distribution
-
-### iOS (via AltStore Classic)
-1. In AltStore Classic, open **Browse** → **Sources** and tap **+**.
-2. Add the official YDrive source URL:
+1. Open **Browse** → **Sources**, tap **+**, and add the source URL:
    ```text
    https://yigit4451.github.io/YDrive-Emulator/altstore.json
    ```
-3. Or tap **Add to AltStore** directly on the [YDrive AltStore Page](https://yigit4451.github.io/YDrive-Emulator/).
-4. Sideload and enjoy with automated 7-day refreshing.
+2. Alternatively, use the **Add to AltStore** button on the [YDrive AltStore Page](https://yigit4451.github.io/YDrive-Emulator/).
 
-### iOS (Direct IPA Sideloading)
-Download the latest pre-built `.ipa` from the [GitHub Releases](https://github.com/yigit4451/YDrive-Emulator/releases) page:
-- `YDrive.ipa` (Ad-hoc signed for AltStore, Sideloadly, or TrollStore)
+### Manual IPA
 
----
+Download the `.ipa` from [GitHub Releases](https://github.com/yigit4451/YDrive-Emulator/releases) and sideload it using AltStore, SideStore, Sideloadly, or TrollStore.
 
-## 🛠️ Building from Source
+## Building from Source
 
-### Building the Native iOS Project
-Prerequisites: macOS with Xcode 16+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+Requires macOS, Xcode 16+, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
 ```bash
 cd YDrive.iOS.Native
 xcodegen generate --spec project.yml
 open YDrive.xcodeproj
 ```
 
----
+## Privacy
 
-## 📂 Repository Structure
+- YDrive does not collect or transmit telemetry or personal data.
+- Metadata requests to TheGamesDB send only the game title to fetch public cover art and descriptions.
+- ROM and BIOS files stay locally inside the app's document sandbox.
 
-```text
-├── .github/workflows/          # CI/CD: iOS build, AltStore validation, automated releases
-├── altstore/                   # AltStore Classic source generator & web landing page
-├── src/
-│   └── YDrive/                 # Windows WPF (.NET 8) application source code
-│       ├── Audio/              # NAudio playback implementation
-│       ├── Core/               # Libretro C# wrapper & callbacks
-│       ├── Models/             # App data models
-│       ├── Resources/          # Internationalization strings (en, tr)
-│       ├── Services/           # Game library and TheGamesDB scraper
-│       ├── ViewModels/         # MVVM view models
-│       └── Views/              # WPF XAML windows and dialogs
-├── YDrive.iOS.Native/          # Native iOS Swift/SwiftUI application source code
-│   ├── Resources/              # Asset catalogs, Info.plist, l10n
-│   ├── Sources/                # Swift & Metal emulation engine, UI views, services
-│   └── project.yml             # XcodeGen project specification
-└── YDrive.sln                  # Root solution file for Windows development
-```
-
----
-
-## 🔒 Security & Privacy
-
-- YDrive does not collect or transmit personal telemetry or user data.
-- TheGamesDB requests only send game titles to query public artwork and descriptions.
-- Game ROMs and BIOS files are stored locally in the application's isolated document sandbox.
-
----
-
-## 📜 Licenses & Attribution
+## License
 
 - YDrive is licensed under the [MIT License](LICENSE).
-- Emulation cores (PicoDrive, Genesis Plus GX) are open-source and subject to their respective non-commercial licenses.
-- See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full license texts and upstream references.
+- Bundled emulation cores (PicoDrive, Genesis Plus GX) remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
 
----
-
-*SEGA, Genesis, Mega Drive, SEGA CD, Mega-CD, 32X, and Master System are trademarks of SEGA Corporation. YDrive is an independent, non-commercial open-source project and is not affiliated with or endorsed by SEGA.*
+*SEGA, Genesis, Mega Drive, SEGA CD, Mega-CD, 32X, Master System, and Game Gear are trademarks of SEGA Corporation. YDrive is an independent, non-commercial open-source project and is not affiliated with or endorsed by SEGA.*

@@ -1,11 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  QuickActionManager.swift
-//  YDrive iOS Native
-//
-//  Manages iOS Home Screen Quick Actions (3D Touch / Haptic Touch long-press)
-//  allowing users to jump directly into games or add new ROMs.
-// ─────────────────────────────────────────────────────────────────────────────
-
 import UIKit
 import SwiftUI
 
@@ -16,18 +8,14 @@ final class QuickActionManager: ObservableObject {
     static let launchGameType = "com.yigit.ydrive.launch-game"
     static let addRomType     = "com.yigit.ydrive.add-rom"
 
-    /// Targeted game file name/path to launch when triggered from Home screen.
     @Published var targetGameFileName: String?
-    /// Set to true when user taps "Add ROM" from Home screen.
     @Published var shouldOpenAddRom = false
 
     private init() {}
 
-    /// Updates dynamic shortcuts displayed on iOS Home Screen when long-pressing the app icon.
     func updateShortcuts(games: [GameItem], lastPlayedFileName: String? = nil) {
         var items: [UIApplicationShortcutItem] = []
 
-        // 1. If there is a last played game, put it at the very top as "Continue"
         if let last = lastPlayedFileName, !last.isEmpty, let lastGame = games.first(where: { $0.fileName == last }) {
             let continueTitle = lastGame.title
             let continueSubtitle = String(format: NSLocalizedString("quick_action.continue", comment: "Continue: %@"), lastGame.consoleName)
@@ -41,7 +29,6 @@ final class QuickActionManager: ObservableObject {
             items.append(item)
         }
 
-        // 2. Add other games up to 3 game shortcuts total
         for game in games {
             if items.count >= 3 { break }
             let alreadyAdded = items.contains { ($0.userInfo?["fileName"] as? String) == game.fileName }
@@ -57,7 +44,6 @@ final class QuickActionManager: ObservableObject {
             items.append(item)
         }
 
-        // 3. Add ROM shortcut
         let addRomTitle = NSLocalizedString("quick_action.add_rom", comment: "Add ROM")
         let addRomItem = UIApplicationShortcutItem(
             type: Self.addRomType,
@@ -71,7 +57,6 @@ final class QuickActionManager: ObservableObject {
         UIApplication.shared.shortcutItems = items
     }
 
-    /// Handles a shortcut item received upon app launch or while running in the background.
     func handleShortcutItem(_ shortcutItem: UIApplicationShortcutItem) -> Bool {
         if shortcutItem.type == Self.launchGameType {
             if let fileName = shortcutItem.userInfo?["fileName"] as? String {

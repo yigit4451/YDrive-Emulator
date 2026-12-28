@@ -12,9 +12,6 @@
 extern "C" {
 #endif
 
-/* ==========================================================================
- * SEGA Master System / Game Gear I/O Port Addresses
- * ========================================================================== */
 #define YD_PORT_GG_START       0x00u /* Game Gear Start & Region Register */
 #define YD_PORT_GG_STEREO      0x06u /* Game Gear Stereo Panning Register */
 #define YD_PORT_MEM_CTRL       0x3Eu /* Memory Control Register */
@@ -26,9 +23,6 @@ extern "C" {
 #define YD_PORT_JOYPAD_A       0xDCu /* Controller Port A (P1 + P2 Up/Down) */
 #define YD_PORT_JOYPAD_B       0xDDu /* Controller Port B (P2 + Reset + TH) */
 
-/* ==========================================================================
- * Controller Button Bitmasks (Active-High in API, Converted to Active-Low on Bus)
- * ========================================================================== */
 typedef enum yd_joypad_button {
     YD_PAD_UP    = (1u << 0),
     YD_PAD_DOWN  = (1u << 1),
@@ -40,9 +34,6 @@ typedef enum yd_joypad_button {
     YD_PAD_RESET = (1u << 7)  /* Master System Console Reset Button */
 } yd_joypad_button_t;
 
-/* ==========================================================================
- * I/O Subsystem State Structure
- * ========================================================================== */
 typedef struct yd_io {
     yd_vdp_t  *vdp;
     yd_psg_t  *psg;
@@ -57,10 +48,6 @@ typedef struct yd_io {
     bool       is_game_gear;
     bool       is_domestic_jp; /* False = Export (US/EU), True = Japanese Domestic */
 } yd_io_t;
-
-/* ==========================================================================
- * I/O Subsystem Public API
- * ========================================================================== */
 
 /**
  * Initialize the I/O router and connect it to the VDP, PSG, and Z80 CPU instances.

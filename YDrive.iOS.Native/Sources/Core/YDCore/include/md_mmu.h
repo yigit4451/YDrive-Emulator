@@ -53,9 +53,6 @@ typedef enum yd_md_button {
     YD_MD_BTN_MODE  = (1u << 11)
 } yd_md_button_t;
 
-/* ==========================================================================
- * External Genesis VDP & Sound Bus Callbacks (0xC00000-0xC0001F, 0xA04000)
- * ========================================================================== */
 typedef struct yd_md_vdp_handlers {
     void     *ctx;
     uint8_t  (*read8)(void *ctx, uint32_t addr);
@@ -84,9 +81,6 @@ typedef struct yd_md_cd_handlers {
     void     (*gate_write16)(void *ctx, uint32_t addr, uint16_t val);
 } yd_md_cd_handlers_t;
 
-/* ==========================================================================
- * SEGA Genesis / Mega Drive MMU State Structure
- * ========================================================================== */
 typedef struct yd_md_mmu {
     /* Cartridge ROM Buffer (stored in native Big-Endian byte order) */
     uint8_t *rom_data;
@@ -143,10 +137,6 @@ typedef struct yd_md_mmu {
     bool     flat_mem_mode;
     uint8_t *flat_ram;
 } yd_md_mmu_t;
-
-/* ==========================================================================
- * Genesis MMU Public API
- * ========================================================================== */
 
 void yd_md_mmu_init(yd_md_mmu_t *mmu);
 void yd_md_mmu_destroy(yd_md_mmu_t *mmu);

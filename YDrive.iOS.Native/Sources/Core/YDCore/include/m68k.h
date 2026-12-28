@@ -50,18 +50,12 @@ typedef enum m68k_sr_bit {
 #define M68K_SR_SYS_MASK          0xA700u /* Implemented System Byte bits (T, S, I2..I0) */
 #define M68K_SR_VALID_MASK        0xA71Fu /* All valid MC68000 SR bits (unimplemented read 0) */
 
-/* ==========================================================================
- * Operand Size Specifier
- * ========================================================================== */
 typedef enum m68k_size {
     M68K_SIZE_BYTE = 1, /* .B : 8-bit operand  */
     M68K_SIZE_WORD = 2, /* .W : 16-bit operand */
     M68K_SIZE_LONG = 4  /* .L : 32-bit operand */
 } m68k_size_t;
 
-/* ==========================================================================
- * Standard 4-bit Condition Codes (cc for Bcc, DBcc, Scc)
- * ========================================================================== */
 typedef enum m68k_cond {
     M68K_COND_T  = 0x0, /* True                  (1)              */
     M68K_COND_F  = 0x1, /* False                 (0)              */
@@ -81,9 +75,6 @@ typedef enum m68k_cond {
     M68K_COND_LE = 0xF  /* Less or Equal         (Z || (N != V))  */
 } m68k_cond_t;
 
-/* ==========================================================================
- * Motorola 68000 Exception Vector Table Numbers (Vector Offset = num * 4)
- * ========================================================================== */
 typedef enum m68k_vector {
     M68K_VEC_RESET_SSP        = 0,  /* 0x000: Initial Supervisor Stack Pointer */
     M68K_VEC_RESET_PC         = 1,  /* 0x004: Initial Program Counter          */
@@ -171,9 +162,6 @@ typedef struct m68k_bus {
     int      (*int_ack)(void *ctx, uint8_t level);
 } m68k_bus_t;
 
-/* ==========================================================================
- * Motorola 68000 CPU State Structure
- * ========================================================================== */
 typedef struct m68k_cpu {
     /* 8 x 32-bit Data Registers (D0 - D7) */
     union {
@@ -223,10 +211,6 @@ typedef struct m68k_cpu {
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
-
-/* ==========================================================================
- * Inline Status Register (SR), CCR & Condition Code Helpers
- * ========================================================================== */
 
 /* Check if one or more Status Register / CCR flag bits are set */
 static inline bool m68k_get_flag(const m68k_cpu_t *cpu, uint16_t mask) {
@@ -299,10 +283,6 @@ static inline bool m68k_eval_cond(const m68k_cpu_t *cpu, uint8_t cond) {
         default:           return false;
     }
 }
-
-/* ==========================================================================
- * Core Lifecycle, Interrupt & Execution API Prototypes
- * ========================================================================== */
 
 /**
  * Initialize a Motorola 68000 CPU instance and attach the memory bus callbacks.

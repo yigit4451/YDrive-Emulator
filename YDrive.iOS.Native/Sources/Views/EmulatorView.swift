@@ -55,7 +55,6 @@ struct EmulatorView: View {
                 ZStack {
                     Color.black.ignoresSafeArea()
 
-                    // ── Game render surface ──────────────────────────────────────
                     if engine.coreAvailable {
                         gameRenderSurface(width: w, height: h, isLandscape: isLandscape)
                     } else if let errorMsg = engine.errorMessage {
@@ -76,7 +75,6 @@ struct EmulatorView: View {
                         ProgressView().tint(.white)
                     }
 
-                    // ── Floating collapse button ─────────────────────────────────
                     if !isTopBarVisible {
                         VStack {
                             HStack {
@@ -99,14 +97,12 @@ struct EmulatorView: View {
                         }
                     }
 
-                    // ── On-screen controls ───────────────────────────────────────
                     if !isControllerConnected {
                         OnScreenControlsView(engine: engine, consoleName: game.consoleName)
                             .environment(\.layoutDirection, .leftToRight)
                             .ignoresSafeArea()
                     }
 
-                    // ── Screenshot flash overlay ─────────────────────────────────
                     if showFlash {
                         Color.white
                             .ignoresSafeArea()
@@ -143,7 +139,6 @@ struct EmulatorView: View {
 
                 ToolbarItem(placement: .topBarTrailing) {
                     if verticalSizeClass == .regular {
-                        // Portrait: Minimal icons
                         HStack(spacing: 16) {
                             Button { engine.setPaused(!engine.isPaused) } label: { Image(systemName: engine.isPaused ? "play.fill" : "pause.fill") }
                             Button { withAnimation { isTopBarVisible = false } } label: { Image(systemName: "chevron.up") }
@@ -218,7 +213,6 @@ struct EmulatorView: View {
                         .foregroundStyle(.white)
                         .fixedSize()
                     } else {
-                        // Landscape: All icons
                         HStack(spacing: 16) {
                             Button { engine.setPaused(!engine.isPaused) } label: { Image(systemName: engine.isPaused ? "play.fill" : "pause.fill") }
                             Button {
@@ -444,29 +438,24 @@ struct EmulatorView: View {
         return max(90, width - reserved)
     }
 
-    // Helper for crisp, bold, solid white icons in UIMenu
     private func whiteMenuIcon(_ name: String) -> UIImage {
         let cfg = UIImage.SymbolConfiguration(pointSize: 18, weight: .bold)
         return UIImage(systemName: name, withConfiguration: cfg)?
             .withTintColor(.white, renderingMode: .alwaysOriginal) ?? UIImage()
     }
 
-    // ── Screenshot ────────────────────────────────────────────────────────────
     private func takeScreenshot() {
         guard let frame = engine.currentFrame else { return }
 
-        // Haptic feedback
         if hapticFeedback {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
 
-        // Flash overlay
         withAnimation(.easeOut(duration: 0.15)) { showFlash = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
             withAnimation(.easeIn(duration: 0.2)) { showFlash = false }
         }
 
-        // Top-to-bottom animated blue message toast
         screenshotToastWorkItem?.cancel()
         withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
             showScreenshotToast = true
@@ -479,7 +468,6 @@ struct EmulatorView: View {
         screenshotToastWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: workItem)
 
-        // Save to Photos in background to avoid blocking main thread / engine
         Task.detached {
             guard let image = ScreenshotGenerator.generateScreenshotImage(from: frame) else { return }
             let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
@@ -496,7 +484,6 @@ struct EmulatorView: View {
         }
     }
 
-    // ── Quick Load ────────────────────────────────────────────────────────────
     private func quickLoad() {
         let resolvedPath = resolveRomPath(for: game.fileName)
         let gameURL = URL(fileURLWithPath: resolvedPath)
@@ -506,7 +493,6 @@ struct EmulatorView: View {
         var latestSlot: Int? = nil
         var latestDate: Date = .distantPast
 
-        // Check in game's directory
         if let files = try? FileManager.default.contentsOfDirectory(atPath: gameDir.path) {
             for file in files {
                 guard file.hasPrefix("slot") else { continue }
@@ -526,7 +512,6 @@ struct EmulatorView: View {
             }
         }
 
-        // Also check legacy Saves folder
         if !expectYdCore, latestSlot == nil, let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
             let savesDir = docs.appendingPathComponent("Saves", isDirectory: true)
             let safeName = resolvedPath.replacingOccurrences(of: "/", with: "_")
@@ -554,7 +539,6 @@ struct EmulatorView: View {
         }
     }
 
-    // ── ROM path resolution ───────────────────────────────────────────────────
     private func startEmulator() {
         if game.consoleName == "SEGA CD" && !BiosManager.shared.hasAnySegaCDBios() {
             isLoading = false
@@ -575,7 +559,6 @@ struct EmulatorView: View {
     }
 
     private func resolveRomPath(for fileName: String) -> String {
-        // 1. If absolute path is still valid, use it
         if FileManager.default.fileExists(atPath: fileName) {
             return fileName
         }
@@ -586,7 +569,6 @@ struct EmulatorView: View {
 
         let name = (fileName as NSString).lastPathComponent
 
-        // 2. Search recursively in ROM's folder
         let romsDir = docs.appendingPathComponent("ROM's", isDirectory: true)
         if let enumerator = FileManager.default.enumerator(at: romsDir, includingPropertiesForKeys: [.isRegularFileKey]) {
             for case let fileURL as URL in enumerator {
@@ -596,7 +578,6 @@ struct EmulatorView: View {
             }
         }
 
-        // 3. Check directly in docs
         let candidate = docs.appendingPathComponent(name).path
         if FileManager.default.fileExists(atPath: candidate) {
             return candidate
@@ -606,7 +587,6 @@ struct EmulatorView: View {
         return docs.appendingPathComponent(fileName).path
     }
 
-    // ── Controller observation ────────────────────────────────────────────────
     private func observeControllers() {
         removeControllerObservers()
 
@@ -652,9 +632,8 @@ struct EmulatorView: View {
     private func setupGamepad(_ controller: GCController) {
         guard let gamepad = controller.extendedGamepad else { return }
 
-        // DualSense Lightbar & Touchpad
         if let dualSense = gamepad as? GCDualSenseGamepad {
-            controller.light?.color = GCColor(red: 0.0, green: 0.48, blue: 1.0) // YDrive Blue
+            controller.light?.color = GCColor(red: 0.0, green: 0.48, blue: 1.0)
             dualSense.touchpadButton.valueChangedHandler = { [weak engine] _, _, pressed in
                 engine?.setButton(2, pressed: pressed) // Genesis MODE
             }
@@ -671,7 +650,6 @@ struct EmulatorView: View {
         }
         let dir = DirectionState()
 
-        // D-Pad
         gamepad.dpad.up.valueChangedHandler = { [weak engine] _, _, pressed in
             dir.dpadUp = pressed
             engine?.setButton(4, pressed: dir.dpadUp || dir.stickUp)
@@ -689,7 +667,6 @@ struct EmulatorView: View {
             engine?.setButton(7, pressed: dir.dpadRight || dir.stickRight)
         }
 
-        // Left Analog Stick (Thumbstick support for DualSense & Xbox)
         let deadzone: Float = 0.35
         gamepad.leftThumbstick.valueChangedHandler = { [weak engine] _, xValue, yValue in
             let newUp = yValue > deadzone
@@ -715,7 +692,6 @@ struct EmulatorView: View {
             }
         }
 
-        // Action Buttons
         if isSMS {
             // Master System & Game Gear: Button 1 (ID 0) and Button 2 (ID 8)
             // Map both Cross/Square and Circle/Triangle pairs for comfortable 2-button play
@@ -831,7 +807,6 @@ struct EmulatorView: View {
             }
         }
 
-        // Menu / START & Options / MODE
         gamepad.buttonMenu.valueChangedHandler = { [weak engine] _, _, pressed in
             engine?.setButton(3, pressed: pressed) // Genesis START / Pause
         }
@@ -840,7 +815,6 @@ struct EmulatorView: View {
         }
     }
     
-    // ── FPS Overlay Helper ───────────────────────────────────────────────────
     private var formattedFPS: String {
         String(format: "FPS: %.1f", engine.currentFPS)
     }
@@ -861,8 +835,6 @@ struct EmulatorView: View {
     }
 }
 
-// MARK: – On-Screen Controls
-
 struct OnScreenControlsView: View {
     let engine: LibretroEmulatorEngine
     var consoleName: String = "SEGA Genesis"
@@ -875,7 +847,6 @@ struct OnScreenControlsView: View {
 
     @State private var pressedButtons: Set<UInt32> = []
 
-    // RetroPad IDs
     let ID_B:      UInt32 = 0
     let ID_Y:      UInt32 = 1
     let ID_SELECT: UInt32 = 2
@@ -938,8 +909,6 @@ struct OnScreenControlsView: View {
 
             let spacing = btnVisual * (isLandscape ? 1.3 : 1.15)
 
-            // ── Computed centers ──────────────────────────────────────────────
-            // ── Computed centers ──────────────────────────────────────────────
             let centers: (dpad: CGPoint, a: CGPoint, b: CGPoint, c: CGPoint, start: CGPoint, mode: CGPoint) = {
                 if isLandscape {
                     let padX: CGFloat = 16
@@ -1030,7 +999,6 @@ struct OnScreenControlsView: View {
                 return r
             }()
 
-            // Colors
             let defaultBg     = Color(red: 0, green: 71/255, blue: 171/255)
             let defaultBorder = Color(red: 100/255, green: 181/255, blue: 246/255)
 
@@ -1042,9 +1010,7 @@ struct OnScreenControlsView: View {
             let colorZ = buttonColorsEnabled ? Color.orange : defaultBg
 
             ZStack(alignment: .topLeading) {
-                // ── Visuals (never intercept touches) ─────────────────────────
                 ZStack(alignment: .topLeading) {
-                    // D-Pad
                     dpadArea(
                         visualSize: dpadVisual,
                         hitSize: dpadHit,
@@ -1056,7 +1022,6 @@ struct OnScreenControlsView: View {
                     .position(centers.dpad)
 
                     if is2ButtonLayout {
-                        // Master System & Game Gear: Button 1 & 2
                         actionButton(
                             "1",
                             color: buttonColorsEnabled ? Color(red: 225/255, green: 45/255, blue: 57/255) : defaultBg,
@@ -1077,7 +1042,6 @@ struct OnScreenControlsView: View {
                         )
                         .position(CGPoint(x: centers.c.x, y: centers.b.y))
 
-                        // START / PAUSE
                         startButton(
                             label: isGameGear ? "START" : "PAUSE",
                             visualWidth: startVisualW * 1.15,
@@ -1088,7 +1052,6 @@ struct OnScreenControlsView: View {
                         )
                         .position(centers.start)
                     } else {
-                        // A B C
                         actionButton(
                             "A", color: colorA, borderColor: defaultBorder,
                             visualSize: btnVisual, hitSize: btnHit,
@@ -1110,7 +1073,6 @@ struct OnScreenControlsView: View {
                         )
                         .position(centers.c)
 
-                        // X Y Z (6-button only)
                         if is6Button {
                             actionButton(
                                 "X", color: colorX, borderColor: defaultBorder,
@@ -1134,7 +1096,6 @@ struct OnScreenControlsView: View {
                             .position(zCenter)
                         }
 
-                        // START + MODE
                         startButton(
                             label: "START", visualWidth: startVisualW, visualHeight: startVisualH,
                             hitWidth: startVisualW + 40, hitHeight: startVisualH + 40,
@@ -1153,7 +1114,6 @@ struct OnScreenControlsView: View {
                 .frame(width: w, height: h, alignment: .topLeading)
                 .allowsHitTesting(false)
 
-                // ── Single multi-touch UIKit surface that drives the emulator input ──
                 TouchControlSurface(regions: regions, hapticEnabled: hapticFeedback) { id, pressed in
                     engine.setButton(id, pressed: pressed)
                     if pressed {

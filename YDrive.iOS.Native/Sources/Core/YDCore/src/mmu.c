@@ -2,9 +2,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ==========================================================================
- * Refresh Cached ROM Bank Pointers
- * ========================================================================== */
 void yd_mmu_update_banks(yd_mmu_t *mmu) {
     if (!mmu) {
         return;
@@ -46,9 +43,6 @@ void yd_mmu_update_banks(yd_mmu_t *mmu) {
     }
 }
 
-/* ==========================================================================
- * Automatic Cartridge Mapper Detection
- * ========================================================================== */
 yd_mapper_type_t yd_mmu_detect_mapper(const uint8_t *rom_data, size_t rom_size) {
     if (!rom_data || rom_size <= 0x8000u) {
         return YD_MAPPER_SEGA;
@@ -102,10 +96,6 @@ yd_mapper_type_t yd_mmu_detect_mapper(const uint8_t *rom_data, size_t rom_size) 
 
     return YD_MAPPER_SEGA;
 }
-
-/* ==========================================================================
- * Lifecycle & Configuration Functions
- * ========================================================================== */
 
 void yd_mmu_init(yd_mmu_t *mmu) {
     if (!mmu) {
@@ -230,10 +220,6 @@ void yd_mmu_set_io_handlers(yd_mmu_t *mmu, const yd_io_handlers_t *handlers) {
         memset(&mmu->io, 0, sizeof(mmu->io));
     }
 }
-
-/* ==========================================================================
- * Memory Read / Write Dispatch (SEGA, Codemasters, Korean, Korean MSX)
- * ========================================================================== */
 
 uint8_t yd_mmu_read_mem(void *ctx, uint16_t addr) {
     yd_mmu_t *mmu = (yd_mmu_t *)ctx;
@@ -391,10 +377,6 @@ void yd_mmu_write_mem(void *ctx, uint16_t addr, uint8_t val) {
         }
     }
 }
-
-/* ==========================================================================
- * I/O Port Dispatch & Z80 Bus Binding
- * ========================================================================== */
 
 uint8_t yd_mmu_read_port(void *ctx, uint16_t port) {
     yd_mmu_t *mmu = (yd_mmu_t *)ctx;

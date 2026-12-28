@@ -1,10 +1,6 @@
 #include "m68k.h"
 #include <string.h>
 
-/* ==========================================================================
- * Internal Operand Size & Sign-Extension Helpers
- * ========================================================================== */
-
 static inline uint32_t m68k_size_mask(m68k_size_t size) {
     switch (size) {
         case M68K_SIZE_BYTE: return 0x000000FFu;
@@ -31,10 +27,6 @@ static inline void m68k_write_d_sized(m68k_cpu_t *cpu, uint8_t reg, m68k_size_t 
     uint32_t mask = m68k_size_mask(size);
     cpu->d[reg & 7u] = (cpu->d[reg & 7u] & ~mask) | (val & mask);
 }
-
-/* ==========================================================================
- * Bus Read / Write & Instruction Stream Fetch Helpers
- * ========================================================================== */
 
 static inline uint8_t m68k_bus_read8(m68k_cpu_t *cpu, uint32_t addr) {
     cpu->step_cycles += 4u;
@@ -147,10 +139,6 @@ static inline uint32_t m68k_pop32(m68k_cpu_t *cpu) {
     cpu->a[7] += 4u;
     return val;
 }
-
-/* ==========================================================================
- * Effective Address (EA) Resolver
- * ========================================================================== */
 
 typedef enum m68k_ea_kind {
     M68K_EA_DATA_REG,
@@ -307,10 +295,6 @@ static void m68k_write_ea(m68k_cpu_t *cpu, const m68k_ea_t *ea, uint32_t val) {
     }
 }
 
-/* ==========================================================================
- * ALU & Condition Code Register (CCR) Flag Calculators
- * ========================================================================== */
-
 /* Update N and Z, clear V and C, preserve X (used by MOVE, AND, OR, EOR, NOT, TST, EXT, SWAP) */
 static inline void m68k_flags_logic(m68k_cpu_t *cpu, uint32_t res, m68k_size_t size) {
     uint32_t mask = m68k_size_mask(size);
@@ -402,10 +386,6 @@ static uint32_t m68k_alu_subx(m68k_cpu_t *cpu, uint32_t dst, uint32_t src, m68k_
     }
     return res;
 }
-
-/* ==========================================================================
- * Core Lifecycle, Supervisor/USP/SSP Banking & Exception Processing
- * ========================================================================== */
 
 void m68k_init(m68k_cpu_t *cpu, const m68k_bus_t *bus) {
     if (!cpu) {
@@ -556,10 +536,6 @@ static bool m68k_check_interrupts(m68k_cpu_t *cpu) {
     cpu->step_cycles += 32u; /* Total 44 cycles with stack push + vector read */
     return true;
 }
-
-/* ==========================================================================
- * Opcode Group Handlers (Lines 0x0 .. 0xF)
- * ========================================================================== */
 
 static m68k_size_t m68k_decode_size_bits(uint8_t bits) {
     switch (bits & 3u) {
@@ -1585,10 +1561,6 @@ static void m68k_exec_lineE(m68k_cpu_t *cpu, uint16_t op) {
     m68k_write_d_sized(cpu, dreg, size, res);
     cpu->step_cycles += 2u * cnt;
 }
-
-/* ==========================================================================
- * Public Execution Loop (`m68k_step` / `m68k_run`)
- * ========================================================================== */
 
 int m68k_step(m68k_cpu_t *cpu) {
     if (!cpu || cpu->halted) {

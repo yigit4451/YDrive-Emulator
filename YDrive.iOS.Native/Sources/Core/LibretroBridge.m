@@ -1,34 +1,19 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  LibretroBridge.m — Objective-C implementation of the libretro bridge
-//
-//  Supports dynamic runtime switching between:
-//    1. PicoDrive (`retro_*` symbols from libpicodrive.a)
-//    2. YD-Core v1.2.0 (`yd_retro_*` symbols from YDCore pure C11 engine)
-// ─────────────────────────────────────────────────────────────────────────────
-
 #import "LibretroBridge.h"
 #import <os/log.h>
 #import <stdatomic.h>
 
 static os_log_t gLog;
 
-// ── NSError domain ───────────────────────────────────────────────────────────
 NSErrorDomain const YDriveBridgeErrorDomain = @"YDriveBridgeError";
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  MARK: - libretro C API declarations (only when binary is available)
-// ─────────────────────────────────────────────────────────────────────────────
 
 #if YDRIVE_CORE_AVAILABLE
 
-// Libretro pixel format enum (must match libretro.h)
 enum retro_pixel_format {
     RETRO_PIXEL_FORMAT_0RGB1555 = 0,
     RETRO_PIXEL_FORMAT_XRGB8888 = 1,
     RETRO_PIXEL_FORMAT_RGB565   = 2,
 };
 
-// Libretro key constants
 #define RETRO_DEVICE_MASK                       0xff
 #define RETRO_DEVICE_JOYPAD                     1
 #define RETRO_DEVICE_ID_JOYPAD_MASK             256
@@ -60,7 +45,6 @@ typedef void (*retro_input_poll_t)(void);
 typedef int16_t (*retro_input_state_t)(unsigned port, unsigned device, unsigned index, unsigned id);
 typedef bool (*retro_environment_t)(unsigned cmd, void *data);
 
-// ── 1. PicoDrive Libretro Symbols (`retro_*`) ────────────────────────────────
 extern void retro_init(void);
 extern void retro_deinit(void);
 extern void retro_get_system_info(retro_system_info *info);
@@ -83,7 +67,6 @@ extern void retro_set_input_poll(retro_input_poll_t);
 extern void retro_set_input_state(retro_input_state_t);
 extern void retro_set_controller_port_device(unsigned port, unsigned device);
 
-// ── 2. YD-Core v1.2.0 Libretro Symbols (`yd_retro_*`) ────────────────────────
 extern void yd_retro_init(void);
 extern void yd_retro_deinit(void);
 extern void yd_retro_get_system_info(retro_system_info *info);
@@ -105,7 +88,6 @@ extern void yd_retro_set_input_poll(retro_input_poll_t);
 extern void yd_retro_set_input_state(retro_input_state_t);
 extern void yd_retro_set_controller_port_device(unsigned port, unsigned device);
 
-// ── Dynamic Core Dispatch Table ──────────────────────────────────────────────
 typedef struct {
     const char *name;
     void   (*init)(void);
@@ -156,14 +138,11 @@ static const YDriveCoreDispatchTable kPicoDriveTable = {
     .has_io_ports_reset         = true,
 };
 
-// ── Global bridge instance for C callbacks ───────────────────────────────────
 static __weak YDriveLibretroBridge *gBridgeInstance = nil;
 static const YDriveCoreDispatchTable *gActiveCore = &kPicoDriveTable;
 static YDrivePixelFormat gCurrentPixelFormat = YDrivePixelFormatRGB565;
 static BOOL gCoreGlobalInitialized = NO;
 static BOOL gCoreGameLoaded = NO;
-
-// ── C-level callbacks ─────────────────────────────────────────────────────────
 
 static bool env_callback(unsigned cmd, void *data) {
     if (cmd == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT) {
@@ -249,7 +228,6 @@ static size_t audio_batch_callback(const int16_t *data, size_t frames) {
     return frames;
 }
 
-// ── Input State ───────────────────────────────────────────────────────────────
 static atomic_uint_fast16_t gInputBitmask = 0;
 
 // TEMP diagnostics: uptime (ns) at which each button's press was recorded, 0 = already reported.
@@ -325,10 +303,6 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
 
 #endif // YDRIVE_CORE_AVAILABLE
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  MARK: - YDriveLibretroBridge
-// ─────────────────────────────────────────────────────────────────────────────
-
 @implementation YDriveLibretroBridge {
     BOOL _coreInitialized;
 }
@@ -377,7 +351,6 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
         os_log(gLog, "[CORE] %{public}s deinit() — stale core state cleared before new session", gActiveCore->name);
     }
 
-    // ── Select dynamic core dispatch table (YD-Core v1.2.0 vs PicoDrive) ──────
     static const YDriveCoreDispatchTable kYDCoreResolvedTable = {
         .name                       = "YD-Core v1.2.0",
         .init                       = yd_retro_init,
@@ -416,7 +389,6 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
         gActiveCore = &kPicoDriveTable;
     }
 
-    // ── Register C callbacks (always re-bind to ensure function pointers stay valid) ──
     gBridgeInstance = self;
     gCurrentPixelFormat = YDrivePixelFormatRGB565;
     atomic_store(&gInputBitmask, 0);
@@ -428,7 +400,6 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
     gActiveCore->set_input_poll(input_poll_callback);
     gActiveCore->set_input_state(input_state_callback);
 
-    // ── Init ─────────────────────────────────────────────────────────────────
     if (!gCoreGlobalInitialized) {
         gActiveCore->init();
         gCoreGlobalInitialized = YES;
@@ -436,18 +407,15 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
     }
     _coreInitialized = YES;
 
-    // ── System info ──────────────────────────────────────────────────────────
     retro_system_info sysInfo = {0};
     gActiveCore->get_system_info(&sysInfo);
     os_log(gLog, "[CORE] Core: %{public}s v%{public}s needFullPath=%d",
            sysInfo.library_name, sysInfo.library_version, (int)sysInfo.need_fullpath);
 
-    // ── Load game ────────────────────────────────────────────────────────────
     const char *pathC = romPath.fileSystemRepresentation;
     retro_game_info gameInfo = { .path = pathC, .data = NULL, .size = 0, .meta = NULL };
 
     if (!sysInfo.need_fullpath && !isCueOrIso) {
-        // Buffer mode: read ROM into memory
         NSData *romData = [NSData dataWithContentsOfFile:romPath];
         if (!romData) {
             os_log_error(gLog, "[CORE] ROM file not found: %{public}@", romPath);
@@ -478,7 +446,6 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
     gCoreGameLoaded = YES;
     os_log(gLog, "[CORE] %{public}s load_game SUCCESS", gActiveCore->name);
 
-    // ── AV info ──────────────────────────────────────────────────────────────
     retro_system_av_info avInfo = {0};
     gActiveCore->get_system_av_info(&avInfo);
     _videoWidth  = avInfo.geometry.base_width;
@@ -503,7 +470,6 @@ static int16_t input_state_callback(unsigned port, unsigned device, unsigned ind
     return YES;
 
 #else
-    // ── STUB: no core binary linked ──────────────────────────────────────────
     os_log(gLog, "[CORE] STUB MODE — no libretro core binary linked.");
     os_log(gLog, "[CORE] To activate: link libpicodrive_ios.a and set YDRIVE_CORE_AVAILABLE=1");
     if (error) {

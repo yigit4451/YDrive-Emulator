@@ -19,9 +19,6 @@
 extern "C" {
 #endif
 
-/* ==========================================================================
- * YD-Core Version & Hardware Timing Constants
- * ========================================================================== */
 #define YD_CORE_VERSION_MAJOR            1
 #define YD_CORE_VERSION_MINOR            2
 #define YD_CORE_VERSION_PATCH            0
@@ -49,9 +46,6 @@ extern "C" {
 #define YD_MD_CYCLES_PER_FRAME_NTSC      (YD_MD_CYCLES_PER_SCANLINE * YD_MD_SCANLINES_NTSC_TOTAL) /* 127856 */
 #define YD_MD_CYCLES_PER_FRAME_PAL       (YD_MD_CYCLES_PER_SCANLINE * YD_MD_SCANLINES_PAL_TOTAL)  /* 152744 */
 
-/* ==========================================================================
- * Target Console & Region Enumerations
- * ========================================================================== */
 typedef enum yd_system_type {
     YD_SYSTEM_SMS = 0,      /* SEGA Master System / Mark III */
     YD_SYSTEM_GG  = 1,      /* SEGA Game Gear                */
@@ -64,9 +58,6 @@ typedef enum yd_region {
     YD_REGION_PAL  = 1      /* 50 Hz (313 scanlines) */
 } yd_region_t;
 
-/* ==========================================================================
- * Master Emulator Core Instance (`yd_core_t`)
- * ========================================================================== */
 typedef struct yd_core {
     /* 8-bit SEGA Master System / Game Gear Subsystem */
     z80_cpu_t        cpu;
@@ -89,10 +80,6 @@ typedef struct yd_core {
     int32_t          cycle_deficit; /* Overshoot cycles carried across scanlines/frames */
     bool             rom_loaded;
 } yd_core_t;
-
-/* ==========================================================================
- * Public YD-Core Lifecycle & Execution API
- * ========================================================================== */
 
 /**
  * Dynamically allocate and initialize a new `yd_core_t` instance.
@@ -151,17 +138,9 @@ int yd_core_step(yd_core_t *core);
  */
 int yd_core_run_frame(yd_core_t *core);
 
-/* ==========================================================================
- * Save State Serialization API
- * ========================================================================== */
-
 size_t yd_core_get_state_size(const yd_core_t *core);
 bool   yd_core_save_state(const yd_core_t *core, uint8_t *buffer, size_t size);
 bool   yd_core_load_state(yd_core_t *core, const uint8_t *buffer, size_t size);
-
-/* ==========================================================================
- * Video, Audio & Input Accessors
- * ========================================================================== */
 
 /**
  * Return a pointer to the active 32-bit ARGB8888 (`0xFFRRGGBB`) framebuffer

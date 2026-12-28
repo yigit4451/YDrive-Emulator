@@ -34,9 +34,6 @@ extern "C" {
 #  endif
 #endif
 
-/* ==========================================================================
- * Libretro API Version & Core Constants
- * ========================================================================== */
 #define RETRO_API_VERSION         1
 
 /* Device Types */
@@ -155,9 +152,6 @@ struct retro_game_info {
     const char *meta;
 };
 
-/* ==========================================================================
- * Libretro Callback Function Pointer Types
- * ========================================================================== */
 typedef bool    (RETRO_CALLCONV *retro_environment_t)(unsigned cmd, void *data);
 typedef void    (RETRO_CALLCONV *retro_video_refresh_t)(const void *data, unsigned width, unsigned height, size_t pitch);
 typedef void    (RETRO_CALLCONV *retro_audio_sample_t)(int16_t left, int16_t right);
@@ -165,9 +159,6 @@ typedef size_t  (RETRO_CALLCONV *retro_audio_sample_batch_t)(const int16_t *data
 typedef void    (RETRO_CALLCONV *retro_input_poll_t)(void);
 typedef int16_t (RETRO_CALLCONV *retro_input_state_t)(unsigned port, unsigned device, unsigned index, unsigned id);
 
-/* ==========================================================================
- * Standard Libretro Core Public Entry Points
- * ========================================================================== */
 RETRO_API void     RETRO_CALLCONV retro_set_environment(retro_environment_t cb);
 RETRO_API void     RETRO_CALLCONV retro_set_video_refresh(retro_video_refresh_t cb);
 RETRO_API void     RETRO_CALLCONV retro_set_audio_sample(retro_audio_sample_t cb);

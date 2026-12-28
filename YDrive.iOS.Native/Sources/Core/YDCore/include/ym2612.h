@@ -9,9 +9,6 @@
 extern "C" {
 #endif
 
-/* ==========================================================================
- * Yamaha YM2612 (OPN2) 6-Channel FM Synthesizer Constants
- * ========================================================================== */
 #define YD_YM2612_NUM_CHANNELS     6u
 #define YD_YM2612_NUM_OPERATORS    4u
 #define YD_YM2612_MAX_SAMPLES      2048u /* Max stereo sample pairs per frame */
@@ -25,9 +22,6 @@ typedef enum yd_ym_eg_state {
     YD_YM_EG_RELEASE = 4
 } yd_ym_eg_state_t;
 
-/* ==========================================================================
- * Single FM Operator State (`yd_ym2612_op_t`)
- * ========================================================================== */
 typedef struct yd_ym2612_op {
     uint8_t          dt;          /* Detune (0..7)                            */
     uint8_t          mul;         /* Frequency Multiplier (0..15, 0 = 0.5x)   */
@@ -50,9 +44,6 @@ typedef struct yd_ym2612_op {
     bool             ssg_inverted; /* SSG-EG current output inversion flag     */
 } yd_ym2612_op_t;
 
-/* ==========================================================================
- * Single FM Channel State (`yd_ym2612_channel_t`)
- * ========================================================================== */
 typedef struct yd_ym2612_channel {
     yd_ym2612_op_t   ops[YD_YM2612_NUM_OPERATORS];
 
@@ -71,9 +62,6 @@ typedef struct yd_ym2612_channel {
     uint8_t          fms;         /* Frequency Modulation Sensitivity         */
 } yd_ym2612_channel_t;
 
-/* ==========================================================================
- * Yamaha YM2612 Chip State Structure (`yd_ym2612_t`)
- * ========================================================================== */
 typedef struct yd_ym2612 {
     /* Raw Register Banks (Bank 0: Port 0/1, Bank 1: Port 2/3) */
     uint8_t             regs[2][256];
@@ -121,10 +109,6 @@ typedef struct yd_ym2612 {
     int32_t             sample_buffer[YD_YM2612_MAX_SAMPLES * 2u];
     uint32_t            sample_count;
 } yd_ym2612_t;
-
-/* ==========================================================================
- * YM2612 Public API
- * ========================================================================== */
 
 /**
  * Initialize a YM2612 instance with the given M68K clock and output sample rate.

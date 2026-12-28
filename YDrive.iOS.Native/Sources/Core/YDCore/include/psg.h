@@ -9,16 +9,10 @@
 extern "C" {
 #endif
 
-/* ==========================================================================
- * SEGA SN76489 PSG (Programmable Sound Generator) Constants
- * ========================================================================== */
 #define YD_PSG_DEFAULT_SAMPLE_RATE  44100u
 #define YD_PSG_MAX_SAMPLES_PER_FRAME 2048u  /* Stereo frames (L+R pairs) capacity */
 #define YD_PSG_CLOCK_DIVIDER        16u     /* Z80 clock / 16 = ~223,721.5 Hz PSG clock */
 
-/* ==========================================================================
- * SN76489 PSG State Structure
- * ========================================================================== */
 typedef struct yd_psg {
     /* 3 Square-Wave Tone Channels (10-bit period) + 1 Noise Channel */
     uint16_t tone_reg[3];         /* 10-bit frequency period (0..1023) */
@@ -51,10 +45,6 @@ typedef struct yd_psg {
     int16_t  sample_buffer[YD_PSG_MAX_SAMPLES_PER_FRAME * 2u];
     uint32_t sample_count;        /* Number of stereo sample pairs generated in current frame */
 } yd_psg_t;
-
-/* ==========================================================================
- * PSG Public API
- * ========================================================================== */
 
 /**
  * Initialize the SN76489 PSG synthesizer with the given Z80 clock and PCM sample rate.

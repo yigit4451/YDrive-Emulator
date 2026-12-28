@@ -113,7 +113,6 @@ final class YDriveAudioEngine: @unchecked Sendable {
         stop()
     }
 
-    /// Configures the engine for the given sample rate and starts it.
     func start(sampleRate: Double) {
         let validRate = sampleRate > 8000 ? sampleRate : 44100.0
         guard let format = AVAudioFormat(standardFormatWithSampleRate: validRate, channels: 2) else {
@@ -163,7 +162,6 @@ final class YDriveAudioEngine: @unchecked Sendable {
         }
     }
 
-    /// Stops the audio engine and releases resources.
     func stop() {
         if isStarted || engine.isRunning {
             engine.stop()
@@ -177,7 +175,6 @@ final class YDriveAudioEngine: @unchecked Sendable {
         ringBuffer.reset()
     }
 
-    /// Enqueues a batch of 16-bit interleaved PCM frames with zero heap allocations.
     func pushAudio(data: UnsafePointer<Int16>, frames: Int) {
         guard isStarted, frames > 0 else { return }
         ringBuffer.write(data: data, frames: frames)

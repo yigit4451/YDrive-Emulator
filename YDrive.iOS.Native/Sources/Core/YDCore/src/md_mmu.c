@@ -2,10 +2,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ==========================================================================
- * Internal Helpers: 3-Button / 6-Button Joypad Multiplexer & Odd-Address Trap
- * ========================================================================== */
-
 static uint8_t yd_md_mmu_read_pad(const yd_md_mmu_t *mmu, int port) {
     const int      p       = port & 1;
     const uint16_t buttons = mmu->pad_state[p];
@@ -100,10 +96,6 @@ static bool yd_md_mmu_check_odd_addr(yd_md_mmu_t *mmu, uint32_t addr, bool is_wr
     }
     return false;
 }
-
-/* ==========================================================================
- * Lifecycle & Configuration
- * ========================================================================== */
 
 void yd_md_mmu_init(yd_md_mmu_t *mmu) {
     if (!mmu) {
@@ -308,10 +300,6 @@ void yd_md_mmu_set_cd_handlers(yd_md_mmu_t *mmu, const yd_md_cd_handlers_t *hand
         mmu->version_reg |= (uint8_t)YD_MD_VER_NO_DISC;
     }
 }
-
-/* ==========================================================================
- * 8-Bit Memory Read / Write (24-Bit SEGA Genesis Address Map)
- * ========================================================================== */
 
 uint8_t yd_md_mmu_read8(void *ctx, uint32_t addr) {
     yd_md_mmu_t *mmu = (yd_md_mmu_t *)ctx;
@@ -571,10 +559,6 @@ void yd_md_mmu_write8(void *ctx, uint32_t addr, uint8_t val) {
         }
     }
 }
-
-/* ==========================================================================
- * 16-Bit & 32-Bit Big-Endian Bus Transfers (with Odd-Address Error Detection)
- * ========================================================================== */
 
 uint16_t yd_md_mmu_read16(void *ctx, uint32_t addr) {
     yd_md_mmu_t *mmu = (yd_md_mmu_t *)ctx;

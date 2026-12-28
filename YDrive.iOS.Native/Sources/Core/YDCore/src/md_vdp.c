@@ -1,10 +1,6 @@
 #include "md_vdp.h"
 #include <string.h>
 
-/* ==========================================================================
- * Internal Palette Conversion & Helper Functions
- * ========================================================================== */
-
 /* Convert 9-bit Genesis CRAM word (0000 BBB0 GGG0 RRR0) to 32-bit 0xFFRRGGBB */
 static void yd_md_vdp_update_cram_entry(yd_md_vdp_t *vdp, uint8_t index) {
     index &= 0x3Fu;
@@ -114,10 +110,6 @@ static void yd_md_vdp_write_target_word(yd_md_vdp_t *vdp, uint16_t val) {
     vdp->addr_reg = (uint16_t)(vdp->addr_reg + vdp->regs[15]);
 }
 
-/* ==========================================================================
- * DMA Engine (68K -> VDP Memory, VRAM Fill, VRAM Copy)
- * ========================================================================== */
-
 static uint32_t yd_md_vdp_get_dma_length(const yd_md_vdp_t *vdp) {
     uint32_t len = ((uint32_t)vdp->regs[20] << 8) | (uint32_t)vdp->regs[19];
     return (len == 0u) ? 0x10000u : len;
@@ -184,10 +176,6 @@ static void yd_md_vdp_exec_dma_copy(yd_md_vdp_t *vdp) {
     vdp->regs[22] = (uint8_t)(src >> 8);
     yd_md_vdp_set_dma_length_zero(vdp);
 }
-
-/* ==========================================================================
- * Lifecycle & Configuration
- * ========================================================================== */
 
 void yd_md_vdp_init(yd_md_vdp_t *vdp) {
     if (!vdp) {
@@ -262,10 +250,6 @@ void yd_md_vdp_refresh_palette(yd_md_vdp_t *vdp) {
         yd_md_vdp_update_cram_entry(vdp, i);
     }
 }
-
-/* ==========================================================================
- * Data, Control & HV Counter Port I/O
- * ========================================================================== */
 
 uint16_t yd_md_vdp_read_data(yd_md_vdp_t *vdp) {
     vdp->pending_second_word = false;
@@ -370,10 +354,6 @@ uint16_t yd_md_vdp_read_hv_counter(const yd_md_vdp_t *vdp) {
     return (uint16_t)(((uint16_t)vdp->v_counter << 8) | (uint16_t)vdp->h_counter);
 }
 
-/* ==========================================================================
- * Memory-Mapped Bus Handlers (0xC00000 - 0xC0001F)
- * ========================================================================== */
-
 uint16_t yd_md_vdp_read16(void *ctx, uint32_t addr) {
     yd_md_vdp_t *vdp = (yd_md_vdp_t *)ctx;
     uint32_t     port = addr & 0x1Eu;
@@ -425,10 +405,6 @@ void yd_md_vdp_bind_mmu_handlers(yd_md_vdp_t *vdp, yd_md_vdp_handlers_t *handler
     handlers->write8  = yd_md_vdp_write8;
     handlers->write16 = yd_md_vdp_write16;
 }
-
-/* ==========================================================================
- * Mode 5 Scanline Rasterizer (Plane B, Plane A, Window, Sprites)
- * ========================================================================== */
 
 static void yd_md_vdp_get_plane_dims(const yd_md_vdp_t *vdp, uint16_t *w_cells, uint16_t *h_cells) {
     switch (vdp->regs[16] & 0x03u) {
@@ -712,10 +688,6 @@ void yd_md_vdp_render_scanline(yd_md_vdp_t *vdp, uint16_t scanline) {
         }
     }
 }
-
-/* ==========================================================================
- * Scanline Timing & Level 4 (H-Blank) / Level 6 (V-Blank) Interrupt Generation
- * ========================================================================== */
 
 void yd_md_vdp_step_scanline(yd_md_vdp_t *vdp, uint16_t scanline) {
     if (!vdp) {

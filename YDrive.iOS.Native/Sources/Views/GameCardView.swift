@@ -6,7 +6,6 @@ struct GameCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             
-            // ── Cover art ──
             ZStack {
                 if let uiImage = game.resolveCoverImage() {
                     Image(uiImage: uiImage)
@@ -28,7 +27,6 @@ struct GameCardView: View {
             .padding([.horizontal, .top], 8)
             .padding(.bottom, 10)
 
-            // ── Title ──
             Text(game.title)
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(.primary)
@@ -39,7 +37,6 @@ struct GameCardView: View {
 
             Spacer(minLength: 0)
 
-            // ── Console badge ──
             HStack(spacing: 5) {
                 Circle()
                     .fill(consoleColor)

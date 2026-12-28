@@ -3,10 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.colorScheme) private var systemColorScheme
 
-    // Appearance
     @AppStorage("appTheme")            private var appTheme          = "system"
 
-    // Emulation & Audio
     @AppStorage("audioEnabled")                     private var audioEnabled           = true
     @AppStorage("showFPS")                          private var showFPS                = false
     @AppStorage("videoFilter")                      private var videoFilter            = "Off"
@@ -33,7 +31,6 @@ struct SettingsView: View {
         )
     }
 
-    // Controller
     @AppStorage("hapticFeedback")      private var hapticFeedback      = true
     @AppStorage("controllerOpacity")   private var controllerOpacity   = 0.4
     @AppStorage("buttonColorsEnabled") private var buttonColorsEnabled = false
@@ -50,12 +47,10 @@ struct SettingsView: View {
 
     var body: some View {
         ZStack {
-            // Adaptive background
             Color(UIColor.systemGroupedBackground)
                 .ignoresSafeArea()
 
             Form {
-                // ── GÖRÜNÜM ───────────────────────────────────────────────────
                 Section(header: Label("settings.appearance", systemImage: "paintbrush.fill")) {
                     Picker("settings.theme", selection: $appTheme) {
                         Text("settings.theme.system").tag("system")
@@ -66,7 +61,6 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.clear.background(.ultraThinMaterial))
 
-                // ── EMÜLASYON & SES ───────────────────────────────────────────
                 Section(header: Label("settings.emulation", systemImage: "cpu.fill")) {
                     NavigationLink("settings.bios_files") {
                         BiosManagerView()
@@ -87,7 +81,6 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.clear.background(.ultraThinMaterial))
 
-                // ── DENEYSEL (EXPERIMENTAL) ───────────────────────────────────
                 Section(
                     header: Label(LocalizationHelper.string("settings.experimental", default: "Experimental"), systemImage: "flask.fill"),
                     footer: Text(LocalizationHelper.string("settings.experimental_footer", default: "Experimental features are under active development and may cause instability. SEGA CD (Experimental) requires a valid SEGA CD BIOS file."))
@@ -117,9 +110,7 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.clear.background(.ultraThinMaterial))
 
-                // ── KONTROLcÜ ────────────────────────────────────────────────
                 Section(header: Label("settings.controller", systemImage: "gamecontroller.fill")) {
-                    // Opacity slider
                     VStack(alignment: .leading, spacing: 4) {
                         Text(String(format: NSLocalizedString("settings.opacity", comment: ""), Int(controllerOpacity * 100)))
                             .font(.subheadline)
@@ -127,7 +118,6 @@ struct SettingsView: View {
                             .tint(.blue)
                     }
 
-                    // Button size
                     Picker("settings.button_size", selection: $buttonSize) {
                         Text("settings.button_size.small").tag("Small")
                         Text("settings.button_size.normal").tag("Normal")
@@ -135,7 +125,6 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    // Layout
                     Picker("settings.layout", selection: $controllerLayout) {
                         Text("settings.layout.auto").tag("Auto")
                         Text("settings.layout.3btn").tag("3-Button")
@@ -165,7 +154,6 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.clear.background(.ultraThinMaterial))
 
-                // ── HAKKINDA ─────────────────────────────────────────────────
                 Section(header: Label("settings.about", systemImage: "info.circle.fill")) {
                     HStack {
                         Text(NSLocalizedString("settings.version", comment: "Version"))
@@ -182,7 +170,6 @@ struct SettingsView: View {
                             .multilineTextAlignment(.trailing)
                     }
 
-                    // GitHub link
                     Link(destination: URL(string: "https://github.com/yigit4451/YDrive-Emulator")!) {
                         HStack {
                             Image(systemName: "link")
@@ -192,7 +179,6 @@ struct SettingsView: View {
                         }
                     }
 
-                    // Thanks / Licenses
                     VStack(alignment: .leading, spacing: 4) {
                         Text("settings.thanks")
                             .font(.subheadline.bold())

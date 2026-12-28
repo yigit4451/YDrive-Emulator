@@ -1,21 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  MetalEmulatorView.swift
-//  YDrive iOS Native
-//
-//  UIViewRepresentable wrapping an MTKView that renders libretro frames.
-//
-//  Pixel format mapping from libretro → Metal:
-//    YDrivePixelFormatRGB565   → MTLPixelFormatB5G6R5Unorm  (16-bit)
-//    YDrivePixelFormatXRGB8888 → MTLPixelFormatBGRA8Unorm   (32-bit, X ignored)
-//    YDrivePixelFormat0RGB1555 → MTLPixelFormatBGR5A1Unorm  (15-bit packed)
-//
-//  The view receives frames directly from LibretroEmulatorEngine via
-//  VideoFrameConsumer and blits each new EmulatorFrame into an MTLTexture.
-//
-//  Aspect ratio is preserved using a letterbox/pillarbox approach:
-//  the draw region is centred in the MTKView without stretching the image.
-// ─────────────────────────────────────────────────────────────────────────────
-
 import SwiftUI
 import MetalKit
 import Metal
@@ -23,7 +5,6 @@ import os
 
 private let log = Logger(subsystem: "com.yigit.ydrive", category: "MetalRenderer")
 
-// ─────────────────────────────────────────────────────────────────────────────
 struct MetalEmulatorView: UIViewRepresentable {
 
     @ObservedObject var engine: LibretroEmulatorEngine
@@ -69,12 +50,10 @@ struct MetalEmulatorView: UIViewRepresentable {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 final class MetalCoordinator: NSObject, MTKViewDelegate, VideoFrameConsumer, @unchecked Sendable {
 
     weak var mtkView: MTKView?
 
-    // Metal objects
     private var device:          MTLDevice?
     private var commandQueue:    MTLCommandQueue?
     private var pipelineState:   MTLRenderPipelineState?
@@ -94,24 +73,22 @@ final class MetalCoordinator: NSObject, MTKViewDelegate, VideoFrameConsumer, @un
     
     var filterMode: Int32 = 0
 
-    // Current texture dimensions
     private var texWidth:  Int = 0
     private var texHeight: Int = 0
     private var texFormat: YDrivePixelFormat = .rgb565
 
     // Fullscreen quad vertices: position (x,y) + uv (u,v)
     private let quadVertices: [Float] = [
-        -1,  1,  0, 0,   // top-left
-         1,  1,  1, 0,   // top-right
-        -1, -1,  0, 1,   // bottom-left
-         1, -1,  1, 1,   // bottom-right
+        -1,  1,  0, 0,
+         1,  1,  1, 0,
+        -1, -1,  0, 1,
+         1, -1,  1, 1,
     ]
 
     deinit {
         stagingBuffer?.deallocate()
     }
 
-    // ── Setup ─────────────────────────────────────────────────────────────────
     func setup(device: MTLDevice?) {
         guard let device else {
             log.error("[METAL] No Metal device available")
@@ -120,7 +97,6 @@ final class MetalCoordinator: NSObject, MTKViewDelegate, VideoFrameConsumer, @un
         self.device       = device
         self.commandQueue = device.makeCommandQueue()
 
-        // Vertex buffer (full-screen quad, updated per draw for aspect-correct rect)
         vertexBuffer = device.makeBuffer(bytes: quadVertices,
                                          length: quadVertices.count * MemoryLayout<Float>.size,
                                          options: .storageModeShared)
@@ -137,9 +113,7 @@ final class MetalCoordinator: NSObject, MTKViewDelegate, VideoFrameConsumer, @un
         log.info("[METAL] Setup complete")
     }
 
-    // ── Pipeline ──────────────────────────────────────────────────────────────
     private func buildPipeline(device: MTLDevice) {
-        // Inline Metal shaders (no separate .metal file required)
         let shaderSource = """
         #include <metal_stdlib>
         using namespace metal;
@@ -222,18 +196,15 @@ final class MetalCoordinator: NSObject, MTKViewDelegate, VideoFrameConsumer, @un
         }
     }
 
-    // ── Frame mailbox ─────────────────────────────────────────────────────────
     func enqueueFrame(_ frame: EmulatorFrame) {
         frameLock.lock()
         pendingFrame = frame
         frameLock.unlock()
     }
 
-    // ── MTLTexture creation / update ─────────────────────────────────────────
     private func ensureTexture(width: Int, height: Int, format: YDrivePixelFormat) {
         guard let device else { return }
 
-        // Recreate only when dimensions or format change
         if texture != nil && texWidth == width && texHeight == height && texFormat == format { return }
 
         let texDesc              = MTLTextureDescriptor.texture2DDescriptor(
@@ -326,18 +297,14 @@ final class MetalCoordinator: NSObject, MTKViewDelegate, VideoFrameConsumer, @un
         }
     }
 
-    // ── Aspect-correct quad vertices ─────────────────────────────────────────
-    /// Returns NDC vertices for a centred letterboxed quad preserving `aspect`.
     private func aspectQuad(viewWidth: Float, viewHeight: Float, aspect: Float) -> [Float] {
         let viewAspect = viewWidth / viewHeight
         var scaleX: Float = 1.0
         var scaleY: Float = 1.0
 
         if viewAspect > aspect {
-            // Pillarbox
             scaleX = aspect / viewAspect
         } else {
-            // Letterbox
             scaleY = viewAspect / aspect
         }
 
@@ -349,13 +316,11 @@ final class MetalCoordinator: NSObject, MTKViewDelegate, VideoFrameConsumer, @un
         ]
     }
 
-    // ── MTKViewDelegate ───────────────────────────────────────────────────────
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         log.debug("[METAL] Drawable size: \(size.width)x\(size.height)")
     }
 
     func draw(in view: MTKView) {
-        // Consume pending frame
         frameLock.lock()
         let frame = pendingFrame
         pendingFrame = nil
@@ -374,10 +339,8 @@ final class MetalCoordinator: NSObject, MTKViewDelegate, VideoFrameConsumer, @un
               let encoder         = commandBuffer.makeRenderCommandEncoder(descriptor: renderPassDesc),
               let pipelineState   else { return }
 
-        // Upload aspect-correct quad
         let dw = Float(view.drawableSize.width)
         let dh = Float(view.drawableSize.height)
-        // aspect from engine (fallback 4:3)
         let aspect: Float = texWidth > 0 && texHeight > 0
             ? Float(texWidth) / Float(texHeight)
             : (4.0 / 3.0)

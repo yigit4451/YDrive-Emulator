@@ -35,7 +35,6 @@ struct GameDetailView: View {
             ScrollView {
                 VStack(spacing: 32) {
                     
-                    // ── Cover art ──
                     ZStack {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(Color(UIColor.secondarySystemFill))
@@ -55,7 +54,6 @@ struct GameDetailView: View {
                     }
                     .shadow(color: .black.opacity(0.2), radius: 15, y: 8)
 
-                    // ── Title & Console ──
                     VStack(spacing: 8) {
                         Text(game.title)
                             .font(.title.weight(.bold))
@@ -72,7 +70,6 @@ struct GameDetailView: View {
                     }
                     .padding(.horizontal)
 
-                    // ── Info panel ──
                     VStack(alignment: .leading, spacing: 16) {
                         if let developer = game.developer {
                             infoRow(icon: "person.fill",
@@ -108,7 +105,7 @@ struct GameDetailView: View {
                     .background(Color(UIColor.secondarySystemGroupedBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .padding(.horizontal, 24)
-                    Color.clear.frame(height: 40) // Padding for bottom
+                    Color.clear.frame(height: 40)
                 }
                 .padding(.top, 24)
             }
